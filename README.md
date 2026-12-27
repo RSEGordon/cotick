@@ -34,7 +34,7 @@
 
 ## 用 PowerShell 跑通第一局
 
-先在可写的工作目录中打开终端。每个任务只需运行一次更新检查。`doctor` 只检查本地依赖。发现多个安装时，给 `doctor` 和 `start` 都传同一份 `--instance`，或设置 `COTICK_INSTANCE`。
+在技能目录外找一个可写的工作目录，打开终端。每个任务只需运行一次更新检查。`doctor` 只检查本地依赖。发现多个安装时，给 `doctor` 和 `start` 都传同一份 `--instance`，或设置 `COTICK_INSTANCE`。
 
 ```powershell
 $skill = Join-Path $HOME '.codex/skills/cotick'

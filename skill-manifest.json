@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "version": "3.0.1",
-  "revision": 1,
+  "revision": 2,
   "files": {
     "agents/openai.yaml": "1e29dc302b251b639496bfe2187ff069ceedb106815232f47ea078f1e18e08ff",
     "assets/comparison.html": "23944f70c1e8b6cd1b47cc18f7ebb1eb8759fe6c5b32ed373b8606a2dfcefe5a",
@@ -41,7 +41,7 @@
     "scripts/playback.py": "759b3f09b02f07a2d76dce18a4976edee52d318be03c1882a2d99ea0ba351ddd",
     "scripts/runtime.py": "033c7ee9f81e2748d4b82506a219d067dac3c36f8dbfc9eeee677cbfa90ef224",
     "scripts/timeline.py": "ce9458bc59590359496e64122d92167309a2d7e37baf04d42731a39450994341",
-    "scripts/update.py": "0cd32845047fbdbfd23fea3ef8121207f61712fdf28d7cd800ad64dccd948c9b",
+    "scripts/update.py": "f04330bdceb9bda5f2fe3eeec31577bfe7cd094f8efc0e29f3fbf943bd4e4ae5",
     "scripts/winlocal.py": "cf8926bc1c11c75fdebf003bdfb24ceebc6342ef77afaf461e25f3cd37f8b6fc",
     "SKILL.md": "f121777d6fbb2af2fa8005ebe4c56dd487ad268a83e0c7815bcf90c7ef3b8ad8"
   }

@@ -73,6 +73,18 @@ def clean(base, names):
             raise ValueError("local-redirect")
 
 
+def ensure_unmodified(base, old, new):
+    """Do this before downloading and again before installation to protect local edits."""
+    paths = old["files"].keys() | new["files"].keys()
+    clean(base, paths | {INDEX})
+    if parse((base/INDEX).read_bytes()) != old:
+        raise ValueError("local-changed")
+    for n in paths:
+        f = base / n
+        if (digest(f.read_bytes()) if f.is_file() else None) != old["files"].get(n):
+            raise ValueError("local-edits")
+
+
 def apply(base, old, new, index, data):
     """Check the complete payload before touching any managed file. Keep local extras."""
     previous, wanted = old["files"], new["files"]
@@ -100,12 +112,7 @@ def apply(base, old, new, index, data):
         for i, n in enumerate(changed + [INDEX]):
             if n == INDEX or n in wanted:
                 (temp / f"new{i}").write_bytes(index if n == INDEX else payload[n])
-        if parse((base/INDEX).read_bytes()) != old:
-            raise ValueError("local-changed")
-        for n in paths:
-            f = base / n
-            if (digest(f.read_bytes()) if f.is_file() else None) != previous.get(n):
-                raise ValueError("local-edits")
+        ensure_unmodified(base, old, new)
         done = []
         try:
             for i, n in enumerate(changed + [INDEX]):
@@ -158,6 +165,7 @@ def update(base=ROOT, check_only=False):
         if (base / ".git").exists():
             fast_forward(base, remote)
         else:
+            ensure_unmodified(base, local, remote)
             apply(base, local, remote, raw, fetch(ARCHIVE, 24 * 1024 * 1024, 20))
     return {"status":"available" if check_only else "updated","version":remote["version"],"revision":remote["revision"]}
 

@@ -84,9 +84,21 @@ class UpdateTest(unittest.TestCase):
     def test_local_edit(self):
         (self.base/"SKILL.md").write_bytes(b"my edits")
         before=self.state()
-        with patch.object(u,"fetch",side_effect=[self.there,self.data]), self.assertRaisesRegex(ValueError,"local-edits"):
+        with patch.object(u,"fetch",return_value=self.there) as get, self.assertRaisesRegex(ValueError,"local-edits"):
             u.update(self.base)
+        self.assertEqual(get.call_count,1)
         self.assertEqual(before,self.state())
+
+    def test_edit_during_download(self):
+        def fetch(url,*args):
+            if url == u.REMOTE:
+                return self.there
+            (self.base/"SKILL.md").write_bytes(b"just saved")
+            return self.data
+        with patch.object(u,"fetch",side_effect=fetch), self.assertRaisesRegex(ValueError,"local-edits"):
+            u.update(self.base)
+        self.assertEqual((self.base/"SKILL.md").read_bytes(),b"just saved")
+        self.assertEqual((self.base/u.INDEX).read_bytes(),self.here)
 
     def test_collision(self):
         (self.base/"references/new.md").write_bytes(b"local notes")
