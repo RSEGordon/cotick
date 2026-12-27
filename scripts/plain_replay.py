@@ -5,7 +5,21 @@ from plain_trace import INPUTS
 from plain_session import Plain,records
 from runtime import check
 
-VKEYS=dict(zip(INPUTS,(ord("W"),ord("S"),ord("A"),ord("D"),0x20,0xA0,0xA2)))
+# A posted Shift can be released by native modifier checks on a non-input desktop.
+# Use a non-modifier only in the new, unlaunched private replay instance.
+VKEYS=dict(zip(INPUTS,(ord("W"),ord("S"),ord("A"),ord("D"),0x20,ord("Y"),0xA2)))
+
+
+def prepare_bindings(session,plan):
+    from runtime import clean,sha
+    if not plan or not any("sneak" in keys for keys in plan["frames"]):return {}
+    check(session.private and not session.attached and session.meta["phase"]=="READY" and
+          session.meta["scene"]=="flat" and not session.meta.get("pid"),"只允许在未启动的独立重演实例设置测试键")
+    path=clean(session.game/"options.txt")
+    check(sha(path)==session.meta["options_hash"],"重演前游戏选项发生变化")
+    with path.open("a",encoding="utf8") as f:f.write("key_key.sneak:key.keyboard.y\n")
+    session.save(options_hash=sha(path))
+    return {"sneak":"key.keyboard.y"}
 
 
 def checked(actions):
@@ -74,8 +88,9 @@ def comparison(plan,rows):
     players=[r for r in rows if r["actor"]=="player"]
     actual=crop([checked(r.get("actions")) for r in players])
     gaps=sum(b["tick"]!=a["tick"]+1 for a,b in zip(players,players[1:]))
+    missing=sorted(set(k for keys in expected for k in keys)-set(k for keys in actual for k in keys))
     different=[i for i in range(max(len(expected),len(actual))) if i>=min(len(expected),len(actual)) or expected[i]!=actual[i]]
     return {"sourceFirstTick":plan["first"],"requestedTicks":len(plan["frames"]),"sourceActiveSpan":len(expected),
             "observedActiveSpan":len(actual),"mismatchedTicks":len(different),
             "firstDifference":different[0] if different else None,"discontinuities":gaps,
-            "sameActions":not different and not gaps,"timing":"wall-clock-50ms"}
+            "missingActions":missing,"sameActions":not different and not gaps,"timing":"wall-clock-50ms"}

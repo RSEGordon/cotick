@@ -4,11 +4,11 @@
 
 你在转向时碰到一次卡顿，可以按 F2 留下标记，让 Agent 对照当时的进程负载、窗口焦点和日志。想看客户端与集成服各自的耗时，按 F3+L 留一份原版性能记录。已经在玩的客户端可以直接接入。
 
-[下载纯脚本版](https://github.com/RSEGordon/cotick/releases/download/v3.1.0/CoTick-3.1.0-NoMod.zip) · [全部发行包](https://github.com/RSEGordon/cotick/releases/latest) · [脚本操作手册](references/plain.md) · [更新机制](references/update.md)
+[下载纯脚本版](https://github.com/RSEGordon/cotick/releases/download/v3.1.1/CoTick-3.1.1-NoMod.zip) · [全部发行包](https://github.com/RSEGordon/cotick/releases/latest) · [脚本操作手册](references/plain.md) · [更新机制](references/update.md)
 
 ## 先用脚本
 
-1. 在 Windows x64 上准备 Python 3.11 或更高版本。下载 `CoTick-3.1.0-NoMod.zip` 并解压到 `%USERPROFILE%\.codex\skills\`，确认 `cotick\SKILL.md` 存在。其他支持 Skill 的 Agent 可使用同一目录。两种安装包选一个，换版本类型时先将旧目录移出技能目录备份。
+1. 在 Windows x64 上准备 Python 3.11 或更高版本。下载 `CoTick-3.1.1-NoMod.zip` 并解压到 `%USERPROFILE%\.codex\skills\`，确认 `cotick\SKILL.md` 存在。其他支持 Skill 的 Agent 可使用同一目录。两种安装包选一个，换版本类型时先将旧目录移出技能目录备份。
 2. 启动你准备调试的游戏。只读接入已有窗口使用 Python 的 `psutil`。只分析性能 ZIP 无需额外依赖。新开隔离实例还需要本机游戏文件和对应的 Java，后台独立桌面测试需要 `pywin32`。
 3. 在新对话里可以这样说。
 
@@ -47,7 +47,7 @@ python -B -X utf8 $cli plain profile $zip --html .\profile.html --csv .\profile.
 
 ## 可选的 Fabric 26.2 探针
 
-如果需要在同一进程里完成隐藏运行和真人接手、游戏内 HUD、相对鼠标输入、手柄或更严格的回归，使用 [完整包](https://github.com/RSEGordon/cotick/releases/download/v3.1.0/CoTick-3.1.0.zip) 的高级命令。需要本机 26.2 Fabric 环境和 JDK 25，实测 Fabric Loader 0.19.3。探针只进隔离实例，日常游戏目录不用装。以下 F7 至 F10 操作属于[探针模式](references/coop.md)。
+如果需要在同一进程里完成隐藏运行和真人接手、游戏内 HUD、相对鼠标输入、手柄或更严格的回归，使用 [完整包](https://github.com/RSEGordon/cotick/releases/download/v3.1.1/CoTick-3.1.1.zip) 的高级命令。需要本机 26.2 Fabric 环境和 JDK 25，实测 Fabric Loader 0.19.3。探针只进隔离实例，日常游戏目录不用装。以下 F7 至 F10 操作属于[探针模式](references/coop.md)。
 
 ![探针模式下的水滴载具测试](docs/images/handoff.png)
 
@@ -102,7 +102,7 @@ python -B -X utf8 $cli stop $run
 ## 开发与边界
 
 - [Skill 入口](SKILL.md)决定何时需要真人和前台。[Python 入口](scripts/cotick.py)负责启动及读取回执。[客户端探针](bridge/src/dev/cotick/)负责交接、输入和逐刻记录。[后台监测器](scripts/observer.py)负责告警和归档。
-- [构建探针](references/bridge.md)使用本机 Java 和游戏库。脚本版本是 3.1.0，客户端探针仍为 `CoTick-3.0.0+26.2.jar`，Fabric ID 为 `cotick`。无需同时安装旧探针。
+- [构建探针](references/bridge.md)使用本机 Java 和游戏库。脚本版本是 3.1.1，客户端探针仍为 `CoTick-3.0.0+26.2.jar`，Fabric ID 为 `cotick`。无需同时安装旧探针。
 - 另有[载具及渲染专项说明](references/specialized.md)和[后台实验选择](references/background.md)。第三方项目、独立服及回放工具各自安装。
 - [更新说明](references/update.md)包含禁用方法。维护者改动随包文件后，运行 `python -B -X utf8 tools/package.py` 并一起提交清单。可用 `python -B -X utf8 -m unittest discover -s tests` 离线检查更新与观测逻辑。
 - 只在可信的单人测试环境中使用。观察可记录游戏按键、相对鼠标增量、世界位置和画面。手柄槽位需要主动指定。后台记录在本机运行，Agent 通过调用工具读取，响应速度取决于实际调用。

@@ -36,7 +36,8 @@ def smoke(a):
     except Exception:raise ValueError("不能创建独立桌面，未启动游戏") from None
     s=plain.prepare(a,private=True)
     check(not plan or plan["minecraft"]==s.meta["minecraft"],"重演需要相同游戏版本")
-    s.save(desktop=name,replay=plan)
+    bindings=plain_replay.prepare_bindings(s,plan)
+    s.save(desktop=name,replay=plan,replayBindings=bindings)
     si=wp.STARTUPINFO()
     si.lpDesktop=name
     cmd=subprocess.list2cmdline([sys.executable,"-B","-X","utf8",str(Path(__file__).resolve()),str(s.root),name,str(a.walk)])
@@ -57,7 +58,8 @@ def smoke(a):
         if a.walk and s.meta["minecraft"]!="1.21.1":
             value["verified"] &= rows.get("player",{}).get("action_ticks",{}).get("forward",0)>0
         if a.replay:
-            value["verified"] &= value["report"]["replay"]["observedActiveSpan"]>0
+            value["replayBindings"]=bindings
+            value["verified"] &= value["report"]["replay"]["observedActiveSpan"]>0 and not value["report"]["replay"]["missingActions"]
             value["actionsMatched"]=value["report"]["replay"]["sameActions"]
     put(path,{k:v for k,v in value.items() if k!="report"})
     return value

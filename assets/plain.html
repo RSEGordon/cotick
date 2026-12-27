@@ -51,6 +51,7 @@ if(meta.replay){const m=meta.replay;$('replay').hidden=false;$('replay').textCon
 $('source').textContent=[meta.minecraft?'MC '+meta.minecraft:'',({attached:'只读接入',plain:'独立测试',private:'后台测试'})[meta.mode]||'原版性能记录'].filter(Boolean).join('   /   ');
 $('title').textContent=proc.length?'协作调试记录':native.length>1?'原版性能对照':'原版性能记录';
 $('intro').textContent=[proc.length?'进程采样 '+proc.length+' 次':'',native.length?native.length+' 份 F3+L 记录':'',meta.trace?.player?meta.trace.player.samples+' 个玩家样本':'',meta.focus?('标记前 '+meta.focus.before_s+' 秒、后 '+meta.focus.after_s+' 秒'+(meta.focus.complete?'已覆盖':'覆盖不完整')):''].filter(Boolean).join('  ·  ')||'暂无采样。请检查监测器状态。';
+if(meta.replay?.missingActions?.length)$('replay').textContent+=' 未收到的动作包括'+meta.replay.missingActions.map(k=>cmds[k]).join('、')+'。';
 for(const [ix,p] of native.entries()){
  for(const side of ['client','server']){
   if(!p.streams[side]?.length)continue;

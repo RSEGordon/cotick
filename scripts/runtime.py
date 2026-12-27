@@ -265,7 +265,7 @@ def prepare(args, dry=False):
     info["mods"] = mods
     info["flyme_dev"] = bool(args.flyme_dev)
     info["hotkeys"] = not args.no_hotkeys
-    info.update(product=PRODUCT,tool_id=MOD_ID,scripts_version="3.1.0",on_return=args.on_return,hud=not args.no_hud,
+    info.update(product=PRODUCT,tool_id=MOD_ID,scripts_version="3.1.1",on_return=args.on_return,hud=not args.no_hud,
                 captures=not args.no_captures,gamepad=args.gamepad,monitor=True,gap_ms=args.gap_ms,
                 replay_binds=args.replay_bind,java_version=Path(info["java"]).name,
                 host={"os":platform.system(),"release":platform.release(),"arch":platform.machine(),"logical_cpu":os.cpu_count()})

@@ -206,5 +206,34 @@ class Cases(unittest.TestCase):
         old["files"]["assets/extra.jar"]="1"*64
         with self.assertRaises(ValueError):update.parse(update.encode(old))
 
+    def test_private_replay_bindings(self):
+        import runtime
+        root=self.root/"experiment"
+        game=root/"game"
+        game.mkdir(parents=True)
+        options=game/"options.txt"
+        options.write_text("fullscreen:false\n",encoding="utf8")
+        s=init(root,{"game":str(game),"scene":"flat","options_hash":runtime.sha(options)},private=True)
+        start=options.read_bytes()
+        self.assertEqual(replay.prepare_bindings(s,{"frames":[["forward"]]}),{})
+        self.assertEqual(start,options.read_bytes())
+        plan={"frames":[["sneak"],["forward"]],"first":3}
+        self.assertEqual(replay.prepare_bindings(s,plan),{"sneak":"key.keyboard.y"})
+        self.assertIn("key_key.sneak:key.keyboard.y",options.read_text("utf8"))
+        self.assertEqual(s.refresh().meta["options_hash"],runtime.sha(options))
+        s.save(phase="TEST")
+        with self.assertRaises(ValueError):replay.prepare_bindings(s,plan)
+        expected=replay.comparison(plan,[{"actor":"player","tick":4,"actions":["forward"]}])
+        self.assertEqual(expected["missingActions"],["sneak"])
+        self.assertFalse(expected["sameActions"])
+
+    def test_replay_never_rebinds_interactive_client(self):
+        root=self.root/"interactive"
+        game=root/"game"
+        game.mkdir(parents=True)
+        s=init(root,{"game":str(game),"scene":"flat"})
+        with self.assertRaises(ValueError):replay.prepare_bindings(s,{"frames":[["sneak"]]})
+        self.assertFalse((game/"options.txt").exists())
+
 
 if __name__=="__main__":unittest.main()

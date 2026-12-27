@@ -106,6 +106,8 @@ python -B -X utf8 $cli plain smoke $again --instance $instance --trace --replay 
 
 在 1.21.7、1.21.10、1.21.11、26.2 上，原版玩家谓词提供前后左右、跳跃、潜行和疾跑的移动意图。1.21.1 只报告姿态与运动。输入来自服务端，不推断实体键位、鼠标增量、手柄原始轴或模组专用动作。已结束且连续的片段可按 `--from-tick` 指定起点，默认从首个动作开始，最长 160 刻。仅重放白名单中的七个动作，不执行记录中的命令，不自动导入源局的模组。按实际游戏接收的动作核对 `replay.sameActions`、`mismatchedTicks` 和 `firstDifference`。按首次有效动作对齐，忽略两端静止段。启动验收通过不代表输入或轨迹精确一致。
 
+3.1.1 在重演片段包含潜行时，给本次新建的独立桌面测试实例临时指定 Y 键。普通客户端、准备交给人的新实例和没有潜行动作的重演不改键。这样处理是因为在非输入桌面用原生 Shift 投递动作时可能丢失整段潜行。查看 `replayBindings` 核对实际映射。目标模组也用 Y 时需检查冲突。若某种预期动作一次也没有收到，`missingActions` 会列出缺项，`verified` 为 false。少一两刻仍可能完成实验，要另查 `sameActions`。
+
 ### 载具
 
 - 纯原版验收用 `--trace --seat minecraft:minecart`。有 `vehicle` 记录才说明实际乘坐。
