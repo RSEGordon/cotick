@@ -12,6 +12,12 @@ runs/
 **/usercache.json
 **/session.json
 **/.cotick
+**/.cotick-plain
+**/plain.json
+**/sensor.json
+**/sensor.lock
+**/smoke.json
+**/profile-*.json
 **/.mc-agent-lab
 *.log
 *.jsonl

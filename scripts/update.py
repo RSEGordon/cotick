@@ -21,6 +21,21 @@ REMOTE = "https://raw.githubusercontent.com/RSEGordon/cotick/main/" + INDEX
 ARCHIVE = "https://codeload.github.com/RSEGordon/cotick/zip/refs/heads/main"
 CORE = {"SKILL.md", "agents/openai.yaml", "scripts/cotick.py", "scripts/update.py",
         "scripts/runtime.py", "bridge/resources/fabric.mod.json"}
+PLAIN_CORE=(CORE-{"bridge/resources/fabric.mod.json"})|{"scripts/plain.py","scripts/plain_launch.py",
+    "scripts/plain_session.py","scripts/plain_monitor.py","scripts/plain_trace.py","scripts/plain_profile.py",
+    "scripts/plain_smoke.py","scripts/plain_replay.py","assets/plain.html","references/plain.md"}
+
+
+def script_file(name):
+    return not name.lower().startswith("bridge/") and not name.lower().endswith((".jar",".java",".class"))
+
+
+def script_edition(m):
+    return {**m,"edition":"plain","files":{n:v for n,v in m["files"].items() if script_file(n)}}
+
+
+def encode(m):
+    return (json.dumps(m,ensure_ascii=False,indent=2)+"\n").encode()
 
 
 def digest(data):
@@ -52,9 +67,12 @@ def fetch(url, limit, seconds):
 def parse(raw):
     m = json.loads(raw)
     files = m["files"]
+    edition=m.get("edition","full")
+    core=PLAIN_CORE if edition=="plain" else CORE
     if (m["schema"] != 1 or type(m["revision"]) is not int or m["revision"] < 1 or
         not re.fullmatch(r"\d+\.\d+\.\d+", m["version"]) or not isinstance(files, dict)
-        or not CORE <= files.keys() or len(files) > 256):
+        or edition not in ("plain","full") or not core <= files.keys() or len(files) > 256
+        or (edition=="plain" and not all(script_file(n) for n in files))):
         raise ValueError("invalid-manifest")
     for name, sha in files.items():
         if (name != "SKILL.md" and not re.fullmatch(
@@ -87,13 +105,18 @@ def ensure_unmodified(base, old, new):
 
 def apply(base, old, new, index, data):
     """Check the complete payload before touching any managed file. Keep local extras."""
+    if old.get("edition","full")!=new.get("edition","full") or parse(index)!=new:
+        raise ValueError("edition-mismatch")
     previous, wanted = old["files"], new["files"]
     paths = previous.keys() | wanted.keys()
     clean(base, paths | {INDEX})
     changed = sorted(n for n in paths if previous.get(n) != wanted.get(n))
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         prefix = "cotick-main/"
-        if parse(z.read(prefix + INDEX)) != new:
+        remote=parse(z.read(prefix + INDEX))
+        if old.get("edition")=="plain":
+            remote=script_edition(remote)
+        if remote != new:
             raise ValueError("remote-changed")
         total = 0
         payload = {}
@@ -161,6 +184,13 @@ def update(base=ROOT, check_only=False):
     remote = parse(raw)
     if remote["revision"] <= local["revision"]:
         return {"status":"current","version":local["version"],"revision":local["revision"]}
+    if local.get("edition")=="plain":
+        raw=encode(script_edition(remote))
+        remote=parse(raw)
+        if (base / ".git").exists():
+            raise ValueError("protected-checkout")
+    elif remote.get("edition")=="plain":
+        raise ValueError("edition-mismatch")
     if not check_only:
         if (base / ".git").exists():
             fast_forward(base, remote)

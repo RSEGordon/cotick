@@ -10,9 +10,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts"))
-from update import INDEX, digest, parse
+from update import INDEX, digest, parse, encode, script_edition
 
-def build(out=None):
+def build(out=None,plain_out=None):
     paths = [ROOT/"SKILL.md", ROOT/"agents/openai.yaml"]
     for pattern in ("assets/*.html", "assets/CoTick-*.jar", "bridge/resources/*.json",
                     "bridge/src/**/*.java", "references/*.md", "scripts/*.py"):
@@ -32,18 +32,21 @@ def build(out=None):
     prior = parse(manifest.read_bytes()) if manifest.exists() else {"revision":0}
     changed = prior.get("files") != files or prior.get("version") != version
     payload = {"schema":1, "version":version, "revision":prior["revision"]+int(changed), "files":files}
-    encoded = (json.dumps(payload, ensure_ascii=False, indent=2)+"\n").encode()
+    encoded = encode(payload)
     parse(encoded)
+    plain=script_edition(payload)
+    parse(encode(plain))
     if changed:
         manifest.write_bytes(encoded)
     print("CoTick", version, "index", payload["revision"], "files", len(files), "changed", changed)
-    if out:
+    for out,edition in ((out,payload),(plain_out,plain)):
+        if not out:continue
         if out.suffix.lower() != ".zip":
             raise ValueError("Use a new .zip output path")
         out.parent.mkdir(exist_ok=True,parents=True)
         with zipfile.ZipFile(out,"x") as z:
-            for k in sorted([*files, INDEX]):
-                blob=(ROOT/k).read_bytes()
+            for k in sorted([*edition["files"], INDEX]):
+                blob=encode(edition) if k==INDEX else (ROOT/k).read_bytes()
                 if k!=INDEX and digest(blob)!=files[k]:
                     raise ValueError("Files changed while packaging")
                 z.writestr(zipfile.ZipInfo("cotick/"+k),blob,compress_type=zipfile.ZIP_DEFLATED,compresslevel=9)
@@ -53,4 +56,6 @@ def build(out=None):
 if __name__ == "__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out",type=Path,help="New zip file. Omit to update the index only.")
-    build(parser.parse_args().out)
+    parser.add_argument("--plain-out",type=Path,help="Script-only zip, no bridge source or JAR.")
+    args=parser.parse_args()
+    build(args.out,args.plain_out)

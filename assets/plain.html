@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>同刻 CoTick · 本地调试报告</title>
+<style>
+:root{color-scheme:dark;--ink:#edf6f6;--muted:#9fb3bc;--thin:#283943;--mint:#70e3c2;--gold:#ffcd82;--bg:#0a131b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.62 system-ui,"Microsoft YaHei UI",sans-serif}
+main{max-width:1160px;margin:0 auto;padding:36px 40px 42px}header,nav,.line,.read{display:flex;align-items:center;flex-wrap:wrap;gap:9px 14px}
+header,.line{justify-content:space-between}header{border-bottom:1px solid var(--thin);padding-bottom:18px}
+.brand{font-weight:750;letter-spacing:.04em;display:flex;align-items:center;gap:11px}.logo{height:24px;width:24px;background:var(--mint);clip-path:polygon(0 0,100% 0,100% 36%,66% 36%,66% 66%,100% 66%,100% 100%,0 100%,0 66%,33% 66%,33% 36%,0 36%)}
+h1{font-size:clamp(25px,4vw,38px);letter-spacing:-.03em;margin:26px 0 2px;line-height:1.4}h2{font-size:18px;margin:0}
+small,p,.sub{color:var(--muted)}p{margin:6px 0 14px}small{font-size:13px}button,select{font:inherit;font-size:14px;color:var(--ink);padding:8px 14px;border:1px solid #344853;border-radius:8px;background:#162731;cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}button[aria-pressed=true]{background:#254c47;color:#bbffed;border-color:#5fcdae}
+nav{gap:8px;margin:24px 0 14px}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:17px 0 24px}
+.card,section{background:#111f29;border:1px solid var(--thin);border-radius:14px;padding:20px;min-width:0}
+.metric{font:600 clamp(23px,3vw,32px)/1.6 ui-monospace,Consolas,monospace;letter-spacing:-.04em;overflow-wrap:anywhere}
+.metric small{font:500 13px system-ui;margin-left:6px}.card:first-child .metric,.mint{color:var(--mint)}.gold{color:var(--gold)}
+canvas{display:block;width:100%;height:247px;cursor:crosshair;margin-top:8px;touch-action:pan-y}
+input{width:100%;margin:5px 0 16px;accent-color:var(--mint)}.read{font:14px/1.6 ui-monospace,Consolas,monospace;min-height:46px;gap:6px 24px}
+#help{font-size:13px;margin:14px 0 0}#at{color:var(--mint);font-weight:650}#events{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0;max-height:238px;overflow:auto}
+#events button{font-size:13px;word-break:break-all;text-align:left}#events .mark{border-color:#795b3c;color:var(--gold)}
+section+section{margin-top:18px}footer{border-top:1px solid var(--thin);margin-top:22px;padding-top:16px}
+#delta{font-size:14px;color:var(--gold)}[hidden]{display:none!important}
+@media(max-width:700px){main{padding:20px 15px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.card,section{padding:13px}.metric{font-size:23px}button,select{padding:7px 10px}canvas{height:215px}.read{font-size:13px;gap:4px 12px}}
+</style></head>
+<body><main>
+<header><div class="brand"><span class="logo"></span>同刻 CoTick</div><small id="source"></small></header>
+<h1 id="title">本地调试报告</h1><p id="intro"></p><p id="replay" class="gold" hidden></p>
+<nav id="tabs" aria-label="数据来源"></nav>
+<div class="metrics" id="metrics"></div>
+<section id="main"><div class="line"><h2 id="heading"></h2><div class="line"><select id="choose" aria-label="查看指标"></select><button id="peak">跳到峰值</button></div></div>
+<p id="delta"></p><canvas id="plot" aria-label="所选序列折线图"></canvas>
+<input type="range" id="scrub" aria-label="逐点查看" min="0" value="0">
+<div class="line"><strong id="at"></strong><div><button id="prev" aria-label="上一个样本">←</button> <button id="next" aria-label="下一个样本">→</button></div></div>
+<div class="read" id="read"></div><p id="help"></p></section>
+<section id="log" hidden><div class="line"><h2>现场事件</h2><small>点击事件定位进程采样</small></div><div id="events"></div></section>
+<footer><small>本地生成 · 不连接网络。时间轴按采样来源独立编号，F3+L 的客户端和服务端不能按行对齐。进程内存是工作集，JVM 堆用量另列。</small></footer>
+</main><script id="data" type="application/json">__COTICK_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), data=JSON.parse($('data').textContent), meta=data.metadata||{}, series=[], native=data.profiles||[];
+const fmt=(n,d=2)=>Number.isFinite(n)?n.toFixed(d):'—';
+const max=(rows,k)=>rows.reduce((m,r)=>Number.isFinite(r[k])?Math.max(m??-Infinity,r[k]):m,null);
+const add=(parent,tag,value,cls)=>{const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;parent.append(el);return el};
+const labels={period_ms:['循环周期','ms'],heap_mib:['堆用量','MiB'],gpu_load:['GPU 使用率','%'],rendered_chunks:['已渲染区块',''],compile_queue:['编译队列',''],cpu_pct:['进程 CPU','%'],rss_mib:['工作集','MiB'],x:['X 坐标','格'],y:['Y 坐标','格'],z:['Z 坐标','格'],yaw:['偏航','°'],pitch:['俯仰','°'],step:['单刻位移','格']};
+const cmds={forward:'前进',backward:'后退',left:'左移',right:'右移',jump:'跳跃',sneak:'潜行',sprint:'疾跑'};
+const proc=data.samples||[], t0=Math.min(proc[0]?.ms??0,data.events?.[0]?.ms??Infinity);
+if(meta.replay){const m=meta.replay;$('replay').hidden=false;$('replay').textContent='近似重演 · 从首次动作对齐，原记录持续 '+m.sourceActiveSpan+' 刻，重演持续 '+m.observedActiveSpan+' 刻。不同的动作序列共 '+m.mismatchedTicks+' 刻，刻序中断 '+m.discontinuities+' 次。'}
+$('source').textContent=[meta.minecraft?'MC '+meta.minecraft:'',({attached:'只读接入',plain:'独立测试',private:'后台测试'})[meta.mode]||'原版性能记录'].filter(Boolean).join('   /   ');
+$('title').textContent=proc.length?'协作调试记录':native.length>1?'原版性能对照':'原版性能记录';
+$('intro').textContent=[proc.length?'进程采样 '+proc.length+' 次':'',native.length?native.length+' 份 F3+L 记录':'',meta.trace?.player?meta.trace.player.samples+' 个玩家样本':'',meta.focus?('标记前 '+meta.focus.before_s+' 秒、后 '+meta.focus.after_s+' 秒'+(meta.focus.complete?'已覆盖':'覆盖不完整')):''].filter(Boolean).join('  ·  ')||'暂无采样。请检查监测器状态。';
+for(const [ix,p] of native.entries()){
+ for(const side of ['client','server']){
+  if(!p.streams[side]?.length)continue;
+  const title=(native.length>1?['A · ','B · '][ix]:'')+(side==='client'?'客户端':'服务端');
+  series.push({title,side,rows:p.streams[side],info:p.summary[side],keys:['period_ms','heap_mib','gpu_load','rendered_chunks','compile_queue']});
+ }
+}
+for(const actor of ['player','vehicle']){
+ const rows=(data.trace||[]).filter(r=>r.actor===actor);
+ if(!rows.length)continue;
+ rows.forEach((r,i)=>{let b=rows[i-1];r.step=b&&r.tick===b.tick+1?Math.hypot(r.x-b.x,r.y-b.y,r.z-b.z):null});
+ series.push({title:actor==='player'?'玩家轨迹':'载具轨迹',side:actor,rows,info:meta.trace[actor],keys:['step','x','y','z','yaw','pitch'],motion:true})
+}
+if(proc.length)series.push({title:'进程与窗口',side:'process',rows:proc,keys:['cpu_pct','rss_mib'],process:true});
+let active=0,pos=0,key,items=[];
+function card(label,value,unit=''){
+ const div=add($('metrics'),'div','','card');
+ add(div,'small',label);const large=add(div,'div',value,'metric');add(large,'small',unit)
+}
+function show(n){
+ active=n;const s=series[n],m=s.info;items=s.rows;
+ [...$('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===n));
+ $('metrics').replaceChildren();$('choose').replaceChildren();$('delta').textContent='';
+ for(const k of s.keys)if(items.some(r=>Number.isFinite(r[k]))){add($('choose'),'option',labels[k][0]).value=k}
+ if(s.process){
+  card('CPU 峰值',fmt(max(items,'cpu_pct'),1),'%');card('工作集峰值',fmt(max(items,'rss_mib'),0),'MiB');
+  card('光标范围告警',String(meta.totals?.['cursor-warning']||0),'次');card('截图与标记',String((meta.totals?.mark||0)+(meta.totals?.screenshot||0)),'次');
+  $('help').textContent='每约 0.5 秒采样一次，CPU 按整机逻辑核心归一化。光标告警表示失焦后裁剪范围仍与游戏相符，无法识别设置裁剪的进程。'
+ }else if(s.motion){
+  card('净位移',fmt(m.net_blocks),'格');card('最大单刻位移',fmt(m.max_step_blocks,3),'格');card('记录样本',String(m.samples));card('刻序不连续',String(m.discontinuities),'处');
+  $('help').textContent='来自隔离世界的原版数据包。移动意图以集成服收到的动作为准。载具仅显示所骑实体，可能是代理。缺失刻不计算单步位移。'
+  if(m.action_ticks){const used=Object.entries(m.action_ticks).filter(x=>x[1]>0).map(([k,v])=>cmds[k]+' '+v+' 刻');$('delta').textContent=used.length?'本段动作 · '+used.join('，'):'本段未记录到移动意图'}
+ }else{
+  card(s.side==='client'?'客户端循环频率':'服务端刻频率',fmt(m.cycles_per_second),s.side==='client'?'/s':'TPS');
+  card('周期 P95',fmt(m.p95_ms),'ms');card('最长周期',fmt(m.max_ms),'ms');card('超过 100 ms',String(m.over_100ms),'次');
+  const a=native[0].summary[s.side],b=native[1]?.summary[s.side];
+  if(a&&b){const diff=b.p95_ms-a.p95_ms;$('delta').textContent='B 相对 A 的周期 P95 变化 '+(diff>0?'+':'')+fmt(diff)+' ms。请核对场景和限帧条件。'}
+  $('help').textContent=(s.side==='server'?'周期可能包含等待下一刻的时间，不能当成每刻工作耗时。':'客户端循环可能包含限帧等待，不能直接当作渲染耗时。')+
+  (m.nextTickWait_share_pct!=null?'等待下一刻占 '+fmt(m.nextTickWait_share_pct)+'%。':'')+(m.frameLimiter_share_pct!=null?'限帧等待占 '+fmt(m.frameLimiter_share_pct)+'%。':'')+'共 '+m.samples+' 个样本，缺失序号 '+m.missing_indices+' 个。'
+ }
+ $('scrub').max=items.length-1;changeKey();
+}
+function changeKey(){key=$('choose').value;$('heading').textContent=series[active].title+' · '+(labels[key]?.[0]||'无可用读数');peak()}
+function peak(){const high=max(items,key);go(Math.max(0,items.findIndex(v=>v[key]===high)))}
+function go(i){
+ if(!items.length)return;
+ pos=Math.max(0,Math.min(items.length-1,Math.round(i)));$('scrub').value=pos;
+ const r=items[pos],s=series[active];
+ $('at').textContent=(s.process?'+'+fmt((r.ms-t0)/1000,1)+' 秒':s.motion?'游戏刻 '+r.tick:'原版序号 '+r.index)+'   ·   '+(pos+1)+' / '+items.length;
+ const read=$('read');read.replaceChildren();
+ for(const k of s.keys)if(Number.isFinite(r[k]))add(read,'span',labels[k][0]+' '+fmt(r[k],s.motion?3:2)+' '+labels[k][1],k===key?'mint':'');
+ if(s.process)add(read,'span',r.minimized?'已最小化':r.foreground?'前台':'非前台','gold');
+ if(s.motion){add(read,'span',r.ground?'着地':'未着地');if(r.actions)add(read,'span',r.actions.map(k=>cmds[k]).join(' · ')||'无移动输入','gold')}
+ draw()
+}
+function draw(){
+ const el=$('plot'),w=el.clientWidth,h=el.clientHeight,ratio=Math.min(window.devicePixelRatio||1,2);
+ if(!w||!items.length)return;
+ el.width=w*ratio;el.height=h*ratio;
+ const ctx=el.getContext('2d');ctx.scale(ratio,ratio);
+ const high=max(items,key)??1,low=items.reduce((m,r)=>Number.isFinite(r[key])?Math.min(m,r[key]):m,high);
+ const min=Math.min(low,(key==='period_ms'||key==='step'||key==='cpu_pct')?0:low),top=high>min?high:min+1;
+ const x=i=>64+i*(w-76)/Math.max(1,items.length-1),y=v=>h-22-(v-min)*(h-45)/(top-min);
+ ctx.font='12px Consolas, monospace';ctx.fillStyle='#adc2ca';ctx.textAlign='right';
+ for(let j=0;j<5;j++){
+   const v=min+(top-min)*j/4;
+   ctx.fillText(fmt(v,Math.abs(v)>999?0:2),57,y(v)+4);
+   ctx.beginPath();ctx.moveTo(64,y(v));ctx.lineTo(w-12,y(v));ctx.strokeStyle='#2e414b';ctx.lineWidth=1;ctx.stroke();
+ }
+ ctx.beginPath();let open=false;
+ const stride=Math.max(1,Math.floor(items.length/(w*2)));
+ for(let i=0;i<items.length;i+=stride){
+   let r=items[i],peakIndex=i;
+   for(let j=i+1;j<i+stride&&j<items.length;j++)if((items[j][key]??-Infinity)>(r[key]??-Infinity)){r=items[j];peakIndex=j}
+   if(!Number.isFinite(r[key])){open=false;continue}
+   if(i&&stride===1&&((r.tick!=null&&items[i-1].tick+1!==r.tick)||(r.index!=null&&items[i-1].index+1!==r.index)||(r.ms-items[i-1].ms>1800)))open=false;
+   ctx[open?'lineTo':'moveTo'](x(peakIndex),y(r[key]));open=true
+ }
+ ctx.strokeStyle='#70e3c2';ctx.lineWidth=1.7;ctx.stroke();
+ ctx.strokeStyle='#ffcd82';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x(pos),10);ctx.lineTo(x(pos),h-14);ctx.stroke();
+ if(Number.isFinite(items[pos][key])){ctx.fillStyle='#ffcd82';ctx.beginPath();ctx.arc(x(pos),y(items[pos][key]),4.5,0,Math.PI*2);ctx.fill()}
+}
+for(const [i,s] of series.entries())add($('tabs'),'button',s.title).onclick=()=>show(i);
+$('choose').onchange=changeKey;$('scrub').oninput=e=>go(+e.target.value);
+$('prev').onclick=()=>go(pos-1);$('next').onclick=()=>go(pos+1);$('peak').onclick=peak;
+$('plot').onclick=e=>go((e.offsetX-64)/($('plot').clientWidth-76)*(items.length-1));
+window.addEventListener('resize',draw);
+if(series.length)show(0);else $('main').hidden=true;
+const types={started:'启动',attached:'只读接入',mark:'手动标记',screenshot:'截图标记',profile:'性能记录完成',joined:'进入世界',focused:'获得焦点',unfocused:'失去焦点',minimized:'最小化',restored:'恢复窗口',take:'接手',back:'交还','cursor-warning':'光标范围告警',behind:'服务端落后',glfw:'GLFW 异常',fatal:'严重错误',error:'错误',warn:'警告','offline-auth':'离线服务不可用',saved:'保存完成','game-exit':'进程退出','walk-start':'开始前进','walk-end':'结束前进','monitor-error':'监测器异常','profile-unreadable':'性能记录无法读取',gap:'监测中断'};
+Object.assign(types,{'report-index-error':'报告索引错误','cursor-minimize-request':'请求最小化以释放光标','replay-start':'开始重演','replay-end':'结束重演','out-of-memory':'内存不足','monitor-limit':'监测时长上限'});
+if(proc.length)for(const e of (data.events||[]).filter(e=>types[e.kind]).slice(-300)){
+ $('log').hidden=false;
+ const label=fmt((e.ms-t0)/1000,1)+'s  '+types[e.kind]+(e.note?' · '+e.note:'')+(e.count>1?' × '+e.count:'');
+ const b=add($('events'),'button',label,['mark','screenshot','cursor-warning','fatal'].includes(e.kind)?'mark':'');
+ b.onclick=()=>{show(series.findIndex(s=>s.process));go(proc.reduce((i,r,j)=>Math.abs(r.ms-e.ms)<Math.abs(proc[i].ms-e.ms)?j:i,0))}
+}
+</script></body></html>

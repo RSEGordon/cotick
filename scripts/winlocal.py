@@ -88,8 +88,8 @@ def existing(game, pid=None, activate=False):
     except ImportError:
         raise ValueError("识别普通客户端需要 psutil，协作端无需此依赖") from None
     game = Path(game).resolve(strict=True)
-    if any((game/name).exists() for name in (MARKER, LEGACY_MARKER, ".aero-test-only")):
-        raise ValueError("此目录是专用探针实例，请使用对应的交接流程")
+    if any((game/name).exists() for name in (MARKER, LEGACY_MARKER, ".aero-test-only", ".cotick-plain")):
+        raise ValueError("此目录是专用调试实例，请使用对应的交接流程")
     matches = []
     for proc in psutil.process_iter(["pid","name"]):
         if pid and proc.pid != pid:

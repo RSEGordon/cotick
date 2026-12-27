@@ -1,4 +1,4 @@
-"""同刻 CoTick · Minecraft 26.2 协作调试与只读遥测"""
+"""同刻 CoTick · 默认用 plain 无探针调试。原有 start 等命令为 26.2 可选探针模式。"""
 import argparse
 import json
 import re
@@ -24,6 +24,7 @@ def parser():
         if run:
             item.add_argument("run",type=Path,help="本次隔离 gameDir")
         return item
+    add("plain","默认路径，无需 CoTick Mod。用 plain -h 查看交接、后台测试与性能分析")
     for action,help in [("doctor","只读核实本机环境、游戏版本和模组"),("build","从源码离线构建新的探针 JAR"),
                         ("start","从已安装资源启动全新的隐藏单人实验")]:
         p=add(action,help,action=="start")
@@ -213,6 +214,9 @@ def run(a):
 
 
 def main():
+    if sys.argv[1:2]==["plain"]:
+        import plain
+        return plain.main(sys.argv[2:])
     args=parser().parse_args()
     try:
         result=run(args)

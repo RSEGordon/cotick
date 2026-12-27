@@ -76,7 +76,7 @@ def world_version(source):
     return int(level["DataVersion"])
 
 
-def copy_world(source, dest):
+def copy_world(source, dest, expected_version=DATA_VERSION):
     """Windows: hold the entire existing lock byte while copying. Never create a source lock."""
     import msvcrt
     check_tree(source)
@@ -91,7 +91,7 @@ def copy_world(source, dest):
             except OSError:
                 raise ValueError("源世界可能正在运行，停止复制") from None
         before = (source / "level.dat").stat().st_mtime_ns
-        check(world_version(source) == DATA_VERSION, "源世界版本已变化")
+        check(world_version(source) == expected_version, "源世界版本已变化")
         shutil.copytree(source, dest, ignore=shutil.ignore_patterns("session.lock", "voxy"))
         check((source / "level.dat").stat().st_mtime_ns == before
               and (handle is not None or not lock.exists()), "复制期间源世界发生变化，拒绝启动")
@@ -225,6 +225,7 @@ def inspect_mod(jar):
 
 
 def validate_mods(args):
+    check((ROOT/"assets"/JAR).is_file(),"当前为无探针版。请用 plain prepare 或 plain attach，深度探针另见完整包")
     jars = [ROOT/"assets"/JAR] + [p.resolve() for p in args.mod]
     records = [inspect_mod(p) for p in jars]
     check(records[0]["id"]==MOD_ID and records[0]["version"]=="3.0.0+26.2", "探针版本不符")
@@ -236,6 +237,7 @@ def validate_mods(args):
 
 
 def build(args):
+    check((ROOT/"bridge/src").is_dir(),"当前安装不含探针源码。无 Mod 模式无需构建，请用 plain -h")
     info, cp = layout(args)
     javac = Path(info["java"]) / "bin/javac.exe"
     check(javac.is_file(), "编译需要包含 javac 的 JDK 25")
@@ -263,7 +265,7 @@ def prepare(args, dry=False):
     info["mods"] = mods
     info["flyme_dev"] = bool(args.flyme_dev)
     info["hotkeys"] = not args.no_hotkeys
-    info.update(product=PRODUCT,tool_id=MOD_ID,scripts_version="3.0.1",on_return=args.on_return,hud=not args.no_hud,
+    info.update(product=PRODUCT,tool_id=MOD_ID,scripts_version="3.1.0",on_return=args.on_return,hud=not args.no_hud,
                 captures=not args.no_captures,gamepad=args.gamepad,monitor=True,gap_ms=args.gap_ms,
                 replay_binds=args.replay_bind,java_version=Path(info["java"]).name,
                 host={"os":platform.system(),"release":platform.release(),"arch":platform.machine(),"logical_cpu":os.cpu_count()})
