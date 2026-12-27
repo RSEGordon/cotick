@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "compatibilityLevel": "JAVA_25",
+  "plugin": "dev.cotick.Activate",
+  "package": "dev.cotick.mixin",
+  "client": ["ClientHook", "CursorHook", "KeysHook", "MouseHook", "ServerHook", "PauseHook", "HudHook", "ClickAccess", "FocusHook"],
+  "injectors": {"defaultRequire": 1}
+}

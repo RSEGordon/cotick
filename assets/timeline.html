@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>同刻 CoTick · 遥测回看</title>
+<style>
+*{box-sizing:border-box}:root{--ink:#132d38;--slate:#526974;--sub:#657881;--green:#007b69;--line:#d7e1e1;--amber:#b15d0f;--mono:Consolas,'SFMono-Regular',monospace}
+body{margin:0;background:#f4f7f6;color:var(--ink);font:15px/1.56 'Segoe UI','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit;cursor:pointer}button{background:white;border:1px solid var(--line);border-radius:7px;padding:5px 10px;font-size:13px}button:hover{background:#eaf6f2;border-color:#76b4a5}button:focus-visible,input:focus-visible{outline:3px solid #5fb7ff;outline-offset:2px}
+.wrap{max-width:1310px;width:94%;margin:auto}header{background:#fcfdfc;border-bottom:1px solid var(--line)}header .wrap,.brand,.toolbar,.tag,.lead,.ctrl,.split,.plothead{display:flex;align-items:center}header .wrap,.lead,.split,.plothead{justify-content:space-between}
+.brand{gap:11px;height:62px;font-weight:700;font-size:17px;letter-spacing:.6px}.brand svg{width:30px}.brand span{font-size:13px;letter-spacing:.4px;color:var(--sub);font-weight:500;padding-left:12px;border-left:1px solid var(--line)}.tag{color:var(--slate);font:13px var(--mono)}
+main{padding:25px 0}.lead{gap:20px;align-items:end;margin-bottom:19px}h1,h2,p{margin:0}h1{font-size:clamp(24px,2.15vw,36px);line-height:1.36;letter-spacing:-.7px}h2{font-size:18px}.muted{color:var(--slate);font-size:13px}.lead p{margin-top:6px}
+.mode{display:inline-flex;gap:7px;align-items:center;background:#e0f2ec;border-radius:6px;padding:6px 11px;color:#006c58;font-size:13px;font-weight:600}.mode.warn{color:#89440d;background:#ffead4}.dot{width:7px;height:7px;background:currentColor;border-radius:50%}
+.stats,.panel,.log{background:white;border:1px solid var(--line);border-radius:13px}.stats{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:16px;padding:15px 0}.stat{padding:0 24px;min-width:0}.stat+.stat{border-left:1px solid var(--line)}.stat label{display:block;color:var(--slate);font-size:13px;font-weight:500}.stat strong{font-size:32px;letter-spacing:-1px;line-height:1.32}.stat small{font-size:14px;margin-left:6px;color:var(--slate)}.stat .meta{font-size:12px;color:var(--sub);margin-top:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px}.panel{padding:18px 22px 13px;min-width:0}.plothead{gap:10px;flex-wrap:wrap}.toolbar,.ctrl{gap:6px;flex-wrap:wrap}.ctrl button{line-height:21px}.legend{display:flex;flex-wrap:wrap;gap:6px 14px;color:var(--slate);margin:8px 0;font-size:12px}.key{display:inline-flex;gap:6px;align-items:center}.key:before{content:"";width:11px;height:11px;background:#ffe4bc;border-left:2px solid #d68829}.k1:before,.k2:before{width:15px;height:0;border:0;border-top:3px solid #008371}.k2:before{border-top:2px dashed #534c9a}
+.plots{position:relative;touch-action:none;cursor:crosshair}.plots>svg{display:block;width:100%;user-select:none;overflow:visible}.plots text{font-family:inherit}.slider{display:flex;align-items:center;padding:0 13px 3px 74px}input[type=range]{width:100%;height:16px;accent-color:#008873;margin:0}.help{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px;margin-top:6px;color:var(--slate)}
+.side{border-radius:13px;background:#112e38;color:#f4fffc;padding:19px 22px;min-width:0;display:flex;flex-direction:column;gap:13px}.side .muted{color:#afc6c9;font-size:12px}.upper{font-weight:700;font-size:13px;letter-spacing:.3px;color:#6fe3c2}.side time{display:block;font:28px var(--mono);letter-spacing:-.6px;margin-top:3px}.tick{font:14px var(--mono);color:#c4d8dc}
+.measure{display:grid;grid-template-columns:1fr 1fr;gap:11px 10px;border-block:1px solid #36515b;padding:12px 0}.measure strong{display:block;font:21px/1.2 var(--mono);margin-top:3px;color:white}.measure small{font:12px 'Segoe UI','Microsoft YaHei UI';margin-left:4px;color:#b0c5cc}
+#keys{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;min-height:27px}#keys span{padding:2px 8px;background:#274952;border-radius:5px;font-size:13px;overflow-wrap:anywhere}.positions{font:14px/1.7 var(--mono);margin-top:4px}.detail{border-top:1px solid #36515b;padding-top:10px;margin-top:auto}.row{font-size:13px;color:#c4d8dc;display:flex;justify-content:space-between;gap:6px;align-items:baseline}.row strong{color:#fff;font:14px var(--mono)}
+.log{margin-top:16px;padding:18px 22px}.log .split{flex-wrap:wrap;gap:6px}.loglist{max-height:305px;overflow:auto;margin-top:12px}.entry{width:100%;border-radius:0;border:0;border-top:1px solid #e4e9e8;text-align:left;padding:10px 0;display:grid;grid-template-columns:126px 104px 1fr 24px;align-items:center;gap:8px}.entry time{font:14px var(--mono);color:var(--slate)}.entry b{font-size:13px;font-weight:600;color:var(--green)}.entry i{font-style:normal;color:var(--slate);text-align:center}.entry span{overflow-wrap:anywhere}.entry.logevent b{color:var(--amber)}.footer{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:15px 2px;color:var(--sub);font-size:12px}.footer span{overflow-wrap:anywhere}
+@media(min-width:1500px){main{padding-top:34px}.grid{grid-template-columns:minmax(0,1fr) 342px}.panel{padding:23px 25px}}
+@media(max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}.side{display:grid;grid-template-columns:1fr 1fr;align-items:start}.side .measure{grid-row:span 3;border:none;padding:0}.side .detail{width:100%}.stat{padding:0 16px}.stat strong{font-size:26px}}
+@media(max-width:650px){.wrap{width:94%}.tag{font-size:11px}.brand{height:54px;font-size:14px}.brand span{display:none}.brand svg{width:24px}.lead{flex-wrap:wrap;gap:9px}.stats{grid-template-columns:repeat(2,1fr);gap:14px 0;padding:13px 0}.stat:nth-child(3){border-left:none}.stat strong{font-size:25px}.stat small{font-size:12px}.stat{padding:0 12px}.stat .meta{font-size:11px}main{padding-top:18px}.panel,.log{padding:14px 12px}.side{padding:16px 15px;gap:12px;display:flex}.side .measure{grid-template-columns:repeat(2,1fr);padding:10px 0;border-block:1px solid #36515b}.entry{grid-template-columns:104px 1fr 22px;gap:3px 7px}.entry span{grid-column:1/3}.entry i{grid-column:3;grid-row:1/3}.entry time{font-size:12px}.help{flex-wrap:wrap;gap:3px}.toolbar{gap:4px}button{font-size:12px;padding:5px 7px}.lead p{font-size:12px}.slider{padding-left:53px}.key{font-size:11px}}
+@media print{body{background:white}.toolbar,.ctrl,.slider{display:none}.loglist{max-height:none}.side,.stat{print-color-adjust:exact}.log,.panel,.stats{break-inside:avoid}}
+</style></head>
+<body>
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 34 36" aria-hidden="true"><path fill="#0c8871" d="M17 0 33 9 17 18 1 9z"/><path fill="#173e4b" d="M0 11 16 20v16L0 27z"/><path fill="#42bca1" d="m18 20 16-9v16l-16 9z"/><path fill="none" stroke="#fff" stroke-width="1.5" d="m2 20 4 2 2-5 3 10 3-2 5 2 3-2 2-5 2 3 6-3"/></svg>同刻 CoTick <span>遥测回看</span></div><div class="tag" id="stamp"></div></div></header>
+<main class="wrap">
+<div class="lead"><div><h1 id="title"></h1><p class="muted" id="sub"></p></div><div class="mode" id="quality"><i class="dot"></i><span id="qualityText"></span></div></div>
+<section class="stats" id="stats"></section>
+<div id="streams" class="muted" style="margin:-3px 0 16px;line-height:1.7"></div>
+<section class="grid">
+<div class="panel">
+<div class="plothead"><h2>逐刻时间线</h2><div class="toolbar" id="links"></div></div>
+<div class="legend" id="legend"><span class="key">日志警告所在秒</span></div>
+<div class="plots" id="plots" role="img" aria-label="同步遥测折线图，拖动或使用下方滑块选择客户端刻"></div>
+<div class="slider"><input id="scrub" type="range" min="0" step="1" aria-label="选择客户端刻"></div>
+<div class="help"><span>拖动查看 · 方向键逐刻移动</span><div class="ctrl"><button id="prev">← 上一刻</button><button id="next">下一刻 →</button></div></div>
+</div>
+<aside class="side">
+<div><div class="split"><span class="upper" id="owner"></span><span class="tick" id="tick"></span></div><time id="time"></time><div class="muted" id="relative"></div></div>
+<div class="measure" id="readouts"></div>
+<div><div class="muted">游戏内按键映射</div><div id="keys"></div></div>
+<div><div class="muted">位置 · X / Y / Z</div><div class="positions" id="pos"></div></div>
+<div class="detail" id="detail"></div></aside>
+</section>
+<section class="log"><div class="split"><h2>事件与日志</h2><p class="muted">点击事件定位。日志只精确到秒，时间相近不能单独证明因果关系。</p></div><div class="loglist" id="events"></div></section>
+<div class="footer"><span id="versions"></span><span>时间为采样机本地时间 · 帧间隔空值表示该刻未采到新帧</span></div>
+</main>
+<script type="application/json" id="source">{{TRACE_DATA}}</script>
+<script>
+'use strict';
+const D=JSON.parse(document.getElementById('source').textContent),R=D.rows,$=id=>document.getElementById(id);
+const n=(v,d=1)=>Number.isFinite(v)?v.toFixed(d):'—',clock=(ms,d=true)=>new Date(86400000+D.clock+ms).toISOString().slice(11,d?23:19);
+const add=(node,tag,txt,cls='')=>{let el=document.createElement(tag);el.textContent=txt;el.className=cls;node.appendChild(el);return el};
+const best=(k,f=x=>x)=>{let j=-1;for(let i=0;i<R.length;i++)if(Number.isFinite(R[i][k])&&(j<0||f(R[i][k])>f(R[j][k])))j=i;return j};
+const peak=best(4),fastest=best(2),roll=best(3,Math.abs),fps=best(6),flight=fastest>=0,back=best(19,x=>-x);
+const labels={USER:'用户控制',AGENT:'后台调试',VIEW:'前台观察'};
+const duration=Math.max(D.duration,1);
+const where=t=>{let lo=0,hi=R.length-1;while(lo<hi){let mid=(lo+hi)>>1;if(R[mid][0]<t)lo=mid+1;else hi=mid}return lo&&Math.abs(R[lo-1][0]-t)<Math.abs(R[lo][0]-t)?lo-1:lo};
+const isDrop=flight&&D.vehicle==='aerobatics:droplet';
+$('stamp').textContent=D.date+'  /  MC '+D.game;
+$('title').textContent=(isDrop?'水滴航天器 · ':flight?'载具试验 · ':'Minecraft · ')+(D.handoff?'接手记录'+(D.count>1?'　'+D.index+' / '+D.count:''):'现场遥测');
+document.title=$('title').textContent+' | 同刻 CoTick';
+$('sub').textContent=clock(0,false)+' — '+clock(D.duration,false)+'　/　客户端第 '+R[0][1]+' 至 '+R[R.length-1][1]+' 刻　/　'+R.length+' 个样本';
+$('qualityText').textContent=(D.incomplete?'时段覆盖不全':'采样连续')+' · 探针自动输入 '+D.automatic+' 刻';
+if(D.incomplete)$('quality').classList.add('warn');
+$('streams').textContent=(D.server.independent?'独立集成服记录 '+D.server.samples+' 条　·　序号缺失 '+D.server.missing_records+' 条　·　暂停 '+D.server.paused_samples+' 条':'无独立集成服记录')+'　/　客户端快照覆盖 '+D.server.embedded_unique_ticks+' 个服务端刻　/　操作样本 '+D.input+' 条';
+if(D.hold&&D.hold.stable!=null)add($('streams'),'div','交还后两端暂停 '+n(D.hold.duration_ms/1000,2)+' 秒　·　客户端最大位移 '+n(D.hold.max_client_drift,3)+' 格　·　服务端最大位移 '+n(D.hold.max_server_drift,3)+' 格　·　'+(D.hold.stable?'位置稳定':'请复核这一段'));
+function stat(name,value,unit,meta){const t=add($('stats'),'div','','stat');add(t,'label',name);add(t,'strong',value);add(t,'small',unit);add(t,'div',meta,'meta')}
+stat(D.handoff?'接手时长':'回看时长',n(D.duration/1000,2),'秒','缺失 '+D.missing+' 个客户端刻');
+if(flight)stat('最高速度',n(R[fastest][2],2),'方块/秒','按 20 刻/秒换算');
+else stat('最高帧率',fps>=0?R[fps][6]:'—','FPS','游戏内读数');
+if(roll>=0)stat('最大横滚幅度',n(Math.abs(R[roll][3]),1),'°','第 '+R[roll][1]+' 刻');
+else stat('日志警告',String(D.events.filter(e=>e.kind==='log').length),'条','警告与错误');
+stat('最长客户端刻间隔',peak>=0?n(R[peak][4],1):'—','ms',peak>=0?'第 '+R[peak][1]+' 刻':'缺少前一刻');
+if(flight){add($('legend'),'span','总速度','key k1');add($('legend'),'span','沿机头速度 · 负值为后退','key k2')}
+const names={star_thrust:'推进',star_boost:'加速',star_rise:'上升',star_brake:'制动',star_sink:'下降',star_bank_right:'右滚',star_bank_left:'左滚',star_coast:'滑行',star_translate_mode:'平移',togglePerspective:'切换视角',forward:'前进',back:'后退',left:'左移',right:'右移',sneak:'潜行',jump:'跳跃',attack:'攻击',use:'使用',sprint:'疾跑'};
+const S='http://www.w3.org/2000/svg',plots=$('plots'),SVG=document.createElementNS(S,'svg');plots.append(SVG);
+const cfg=flight?[[2,'速度','方块/秒','#008371'],[3,'横滚','度','#4567bc'],[4,'刻间隔','ms','#bb611c']]:[[6,'帧率','FPS','#008371'],[5,'帧间隔','ms','#4567bc'],[4,'刻间隔','ms','#bb611c']];
+const graph=cfg.map(([k,title,unit,color])=>{let pk=best(k,Math.abs),m=pk>=0?Math.abs(R[pk][k]):1;let step=m>100?50:m>10?10:1,max=k===3?180:Math.max(1,Math.ceil(m/step)*step);return {k,title,unit,color,max,min:k===3?-180:k===2&&back>=0?Math.min(-1,Math.floor(R[back][19]/5)*5):0}});
+function svg(type,attrs,txt,parent=SVG){const el=document.createElementNS(S,type);for(const k in attrs)el.setAttribute(k,attrs[k]);if(txt!=null)el.textContent=txt;parent.appendChild(el);return el}
+const ink='#405864',axis='#627880',line='#d9e4e2';
+let idx=D.handoff?Math.max(0,peak):where(D.anchor),left=0,width=0,cursor,circles=[],cx,tooltip;
+function draw(){
+  const W=plots.clientWidth;if(W<120)return;const slim=W<580,H=slim?345:375,step=(H-42)/3;
+  left=slim?53:75;width=W-left-16;const X=t=>left+t/duration*width;
+  SVG.setAttribute('viewBox','0 0 '+W+' '+H);SVG.style.height=H+'px';SVG.replaceChildren();
+  svg('rect',{x:left,y:8,width,height:H-38,fill:'#f9fbfa',rx:5});
+  for(const e of D.events){
+    if(e.kind==='log')svg('rect',{x:X(Math.max(0,e.t)),y:8,width:Math.max(1,(Math.min(duration,e.t+1000)-Math.max(0,e.t))*width/duration),height:H-38,fill:'#ffe4bc',opacity:'.7'});
+    if(e.kind==='mark')svg('line',{x1:X(e.t),x2:X(e.t),y1:6,y2:H-29,stroke:'#8150a3','stroke-width':2,'stroke-dasharray':'4 3'});
+  }
+  const ticks=slim?4:6;
+  for(let j=0;j<=ticks;j++){
+    const t=duration*j/ticks,x=X(t);
+    svg('line',{x1:x,x2:x,y1:8,y2:H-30,stroke:line,'stroke-dasharray':j>0&&j<ticks?'3 4':'0'});
+    svg('text',{x,y:H-10,'font-size':11,fill:axis,'text-anchor':j===0?'start':j===ticks?'end':'middle'},n(t/1000,1)+' s')
+  }
+  graph.forEach((g,i)=>{
+    const top=18+step*i,h=step-28;
+    g.y=v=>top+h-(v-g.min)/(g.max-g.min)*h;
+    svg('text',{x:1,y:top+h/2-4,'font-size':slim?11:13,fill:ink,'font-weight':600},g.title);
+    svg('text',{x:1,y:top+h/2+13,'font-size':slim?9:11,fill:axis},g.unit);
+    for(const v of [g.min,g.min<0?0:(g.min+g.max)/2,g.max]){
+      const y=g.y(v);svg('line',{x1:left,x2:W-16,y1:y,y2:y,stroke:v===0&&g.min<0?'#a9bac1':line});
+      if(v===g.min||v===g.max)svg('text',{x:left-6,y:y+4,'font-size':10,'text-anchor':'end',fill:axis},String(v));
+    }
+    for(const k of g.k===2?[2,19]:[g.k]){
+      let d='',newPath=true,previous=null;
+      for(const r of R){let v=r[k];if(!Number.isFinite(v)){newPath=true;continue}
+         if(previous&&r[1]-previous>1)newPath=true;d+=(newPath?'M':'L')+n(X(r[0]),2)+','+n(g.y(v),2);newPath=false;previous=r[1]}
+      svg('path',{d,fill:'none',stroke:k===19?'#534c9a':g.color,'stroke-width':k===19?1.6:i===2?1.35:2.35,'stroke-linejoin':'round','stroke-linecap':'round','stroke-dasharray':k===19?'5 4':'0'});
+    }
+  });
+  cursor=svg('line',{y1:5,y2:H-30,stroke:'#162e38','stroke-width':1.4});
+  circles=graph.map(g=>svg('circle',{r:4.5,stroke:'white','stroke-width':1.8,fill:g.color}));
+  cx=svg('g',{});svg('rect',{width:68,height:19,fill:'#112e38',rx:5},null,cx);
+  tooltip=svg('text',{x:34,y:13,'font-size':11,'text-anchor':'middle',fill:'white'},'',cx);
+  show(idx)
+}
+function show(i){
+  idx=Math.min(R.length-1,Math.max(0,i));const r=R[idx],x=left+r[0]/duration*width;
+  $('scrub').value=idx;
+  if(cursor){
+    cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);
+    circles.forEach((dot,j)=>{const g=graph[j];dot.setAttribute('cx',x);dot.setAttribute('cy',g.y(r[g.k]||0));dot.setAttribute('visibility',Number.isFinite(r[g.k])?'visible':'hidden')});
+    cx.setAttribute('transform','translate('+Math.min(left+width-68,Math.max(left,x-34))+',0)');tooltip.textContent=n(r[0]/1000,3)+' s'
+  }
+  $('time').textContent=clock(r[0]);$('tick').textContent='Tick '+r[1];$('owner').textContent=(labels[r[9]]||r[9])+(r[15]?' · 模拟输入':'');$('relative').textContent='第 '+(idx+1)+' / '+R.length+' 个样本　'+(r[16]?'已暂停':r[18]||'');
+  const readings=flight?[['总速度',r[2],'方块/秒'],['沿机头速度',r[19],'方块/秒'],['横滚',r[3],'°'],['俯仰',r[8],'°']]:[['俯仰',r[8],'°'],['偏航',r[7],'°']];
+  readings.push(['客户端刻间隔',r[4],'ms'],['最长帧间隔',r[5]||null,'ms']);$('readouts').replaceChildren();
+  for(const [name,value,unit] of readings){const item=add($('readouts'),'div','');add(item,'div',name,'muted');const txt=add(item,'strong',n(value,1));add(txt,'small',unit)}
+  $('pos').textContent=r[11].length?r[11].map(v=>n(v,2)).join(' / '):'—';
+  $('keys').replaceChildren();for(const k of r[10]){const name=k.split('.').pop();const item=add($('keys'),'span',names[name]||name);item.title=k}
+  if(!r[10].length)add($('keys'),'span','无按下映射');
+  $('detail').replaceChildren();
+  if(r[20]!=null){
+    let a=add($('detail'),'div','系统窗口 · 鼠标','row');
+    add(a,'strong',(r[20]?'前台':'非前台')+' · '+(r[21]?'已锁定':'自由'));
+  }
+  if(r[24]){
+    let a=add($('detail'),'div','鼠标增量 X / Y','row');
+    add(a,'strong',r[24].map(v=>n(v,1)).join(' / '));
+  }
+  if(r[25]!=null)add(add($('detail'),'div','重演输入序号','row'),'strong',String(r[25]+1));
+  for(const [key,val] of [['客户端 / 集成服世界刻',(r[13]??'—')+' / '+(r[14]??'—')],['服务端样本时差',n(r[12],0)+' ms'],['帧率',r[6]+' FPS'],...(flight?[['偏航',n(r[7],1)+'°']]:[])]){
+    let row=add($('detail'),'div',key,'row');add(row,'strong',val)
+  }
+}
+function jump(t,i){if(i<0)return;const b=add($('links'),'button',t);b.onclick=()=>show(i)}
+if(!D.handoff)jump('定位基准',where(D.anchor));if(fastest>=0)jump('最高速度',fastest);if(roll>=0)jump('最大横滚',roll);if(back>=0&&R[back][19]<-.1)jump('最大反向速度',back);jump('最长刻间隔',peak);
+function drag(e){show(where((e.clientX-plots.getBoundingClientRect().left-left)/width*duration))}
+plots.onpointerdown=e=>{plots.setPointerCapture(e.pointerId);drag(e)};plots.onpointermove=e=>{if(plots.hasPointerCapture(e.pointerId))drag(e)};
+$('scrub').max=R.length-1;$('scrub').oninput=e=>show(+e.target.value);$('prev').onclick=()=>show(idx-1);$('next').onclick=()=>show(idx+1);
+document.addEventListener('keydown',e=>{if(e.target===$('scrub'))return;if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();show(idx+(e.key==='ArrowRight'?1:-1))}});
+let observations=[...D.events];
+for(let i=0;i<R.length;i++)if((R[i][4]||0)>=200&&!D.events.some(e=>e.kind==='client-gap'&&e.t===R[i][0]))observations.push({t:R[i][0],kind:'gap',note:'第 '+R[i][1]+' 刻与前一刻相隔 '+n(R[i][4])+' ms'});
+observations.sort((a,b)=>a.t-b.t);
+for(const e of observations){
+ const b=add($('events'),'button','',e.kind==='log'?'entry logevent':'entry');
+ add(b,'time',clock(e.t,e.kind!=='log'));add(b,'b',({log:'日志警告',gap:'长刻间隔',mark:'现场标记',transfer:'控制权变化','world-ready':'世界就绪','vehicle-request':'请求载具',interrupted:'模拟中止',stop:'结束','client-gap':'客户端长刻','frame-gap':'长帧','telemetry-gap':'采样中断','server-gap':'服务端长刻','rate-limit':'控制限流','cursor-release':'鼠标释放','cursor-lock':'异常锁定',hold:'暂停现场',resume:'继续运行',replay:'输入重演'})[e.kind]||e.kind);
+ let note=e.note;
+ if(e.kind==='transfer')note=note.includes('-> USER')?'交给用户操作':note.includes('-> AGENT')?('交还 Agent'+(note.includes('double-f9')?' · 双击 F9':'')):'切到观察模式';
+ if(e.kind==='log'&&note.includes('net.rate_control'))note='FlyMe 控制通道报告限流'+(note.includes('limit=25/s')?' · 限额 25 次/秒':'');
+ add(b,'span',note);add(b,'i','↗');b.onclick=()=>{show(where(e.t));$('plots').scrollIntoView({behavior:'smooth',block:'center'})};
+}
+if(!observations.length)add($('events'),'div','这个时段没有标记、警告或超过 200 ms 的客户端刻间隔。','muted');
+$('versions').textContent=['MC '+D.game,D.loader.replace('fabric-loader-','Fabric Loader '),D.mods.flymetothemcoo?'FlyMe '+D.mods.flymetothemcoo:'',D.mods.mcoo_like_jagger?'Jagger '+D.mods.mcoo_like_jagger:''].filter(Boolean).join('　·　');
+draw();new ResizeObserver(draw).observe(plots);
+</script></body></html>

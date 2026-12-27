@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "cotick",
+  "provides": ["mc_agent_bridge"],
+  "name": "同刻 CoTick",
+  "version": "3.0.0+26.2",
+  "environment": "client",
+  "description": "Minecraft 单人协作调试。支持同局交接、逐刻遥测和输入重演。仅由同刻 CoTick 在独立测试目录内启用。",
+  "mixins": ["cotick.mixins.json"],
+  "depends": {"fabricloader": ">=0.19.3", "minecraft": "26.2", "java": ">=25"},
+  "breaks": {"aero_lab": "*", "aero_lab_pad": "*"}
+}

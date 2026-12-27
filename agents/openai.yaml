@@ -1,0 +1,4 @@
+interface:
+  display_name: "同刻 CoTick"
+  short_description: "与 Agent 一起调试 Minecraft，随时接手操作，逐刻查看双端遥测和修复效果"
+  default_prompt: "用 $cotick 调试这个 MC 问题，能自动复现就先在后台做，我说“我来”时把游戏交给我并继续看遥测。"

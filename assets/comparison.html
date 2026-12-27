@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>输入重演对照 · 同刻 CoTick</title>
+<style>
+:root{color-scheme:light;--ink:#183543;--soft:#526978;--a:#006f66;--b:#b95615;--paper:#f1f5f4;--l:#d8e4e3;font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--paper);font-variant-numeric:tabular-nums}*{box-sizing:border-box}body{margin:0}
+main,header>div{width:min(1200px,93vw);margin:auto}header{background:#132f3c;color:white;padding:17px 0}header>div,.split{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header strong{font-size:17px;letter-spacing:.2px}header span{font-size:13px;color:#afd2d3}main{padding:27px 0 38px}h1,h2,p{margin:0}h1{font-size:clamp(24px,2.4vw,34px);letter-spacing:-.7px}h2{font-size:17px}p{line-height:1.65}small,.soft{font-size:13px;color:var(--soft);line-height:1.7}#meta{margin:6px 0 18px}.flag{display:inline-block;background:#d8eee7;color:#075952;padding:7px 13px;border-radius:20px;font-size:13px;font-weight:600}.warn{background:#fff0d8;color:#8c4915}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}article,aside,section{background:#fff;border:1px solid var(--l);border-radius:14px;padding:19px;min-width:0}article{display:flex;flex-direction:column;gap:8px}article b{font-size:clamp(20px,2vw,29px);font-weight:650}article small{font-size:12.5px}.pair{display:grid;grid-template-columns:minmax(0,1fr) 310px;margin:15px 0;gap:15px}.key{display:flex;flex-wrap:wrap;gap:15px;font-size:13px}.a{color:var(--a)}.b{color:var(--b)}.key span:before{content:'';width:18px;height:3px;display:inline-block;margin-right:7px;vertical-align:middle;background:currentColor}#chart{height:335px;cursor:crosshair;touch-action:none;margin:5px 0 0;position:relative}svg{overflow:visible;width:100%;height:100%;display:block}input{display:block;width:100%;accent-color:var(--a);margin:10px 0 17px}button{font:inherit;font-size:13px;background:#f4f9f8;color:#204954;border:1px solid #cbdcd9;border-radius:8px;padding:7px 12px;cursor:pointer}button:hover{background:#deefe9}.actions{display:flex;flex-wrap:wrap;gap:7px}.read{margin:14px 0;font-size:13px;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:0}.read>*{border-bottom:1px solid #e9eeee;padding:10px 0}.read b{text-align:right;font-weight:600}.read .a,.read .b{color:inherit}.point{font-size:26px;font-weight:650;margin-top:4px}#keys{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}#keys span{padding:4px 7px;font-size:12px;background:#eaf2f1;color:#33585b;border-radius:6px;overflow-wrap:anywhere}#diagnosis{font-size:14px;margin:8px 0 12px}details{font-size:13px;color:var(--soft)}summary{cursor:pointer;font-weight:600}#versions{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:9px;margin-top:13px;overflow-wrap:anywhere}footer{margin-top:12px}#note{margin-top:13px}
+@media(max-width:870px){.pair{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}article,section,aside{padding:14px}.read{max-width:510px}#chart{height:284px}}
+@media(max-width:530px){main{padding-top:18px}.grid{gap:8px}article{gap:5px;padding:11px}article b{font-size:19px}#chart{height:250px}button{font-size:12px;padding:7px 9px}header>div{gap:4px}.point{font-size:23px}.soft,small{font-size:12px}}
+</style>
+<body>
+<header><div><strong>同刻 CoTick　<span>输入重演对照</span></strong><span id="game"></span></div></header>
+<main>
+<div class="split"><h1 id="title">同一段输入，两次运行</h1><span class="flag" id="flag"></span></div>
+<p id="meta" class="soft"></p>
+<div class="grid" id="stats"></div>
+<div class="pair"><section>
+<div class="split"><h2>逐刻对照</h2><div class="key"><span class="a">原记录</span><span class="b">后台重演</span></div></div>
+<div id="chart" aria-label="刻间隔与运动状态的逐刻折线图"></div>
+<input id="slider" type="range" min="0" step="1" aria-label="选择输入序号">
+<div class="actions" id="jumps"><button id="prev">← 前一刻</button><button id="next">后一刻 →</button></div>
+<p class="soft" id="note">按输入顺序对齐。拖动图表或用方向键切换。相同客户端刻数可能对应不同的实际时长。</p>
+</section>
+<aside><div class="soft">当前输入序号</div><div id="index" class="point"></div><div class="read" id="read"></div>
+<div class="soft">这一刻的游戏按键映射</div><div id="keys"></div>
+<p class="soft" id="difference"></p></aside></div>
+<section><h2>如何解读</h2><p id="diagnosis"></p><details><summary>环境与版本</summary><div id="versions"></div><p class="soft" id="env"></p></details></section>
+<footer class="soft">速度按每秒 20 刻换算。长刻与限流同一时段出现时，仍需结合代码和多次对照判断原因。</footer>
+</main>
+<script type="application/json" id="source">{{COMPARE_DATA}}</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),D=JSON.parse($('source').textContent),S=D.summary,R=D.rows,A=S.source,B=S.replay;
+const f=(n,i=1)=>Number.isFinite(n)?n.toFixed(i):'—',add=(parent,tag,text,cls)=>{let e=document.createElement(tag);e.textContent=text;e.className=cls||'';parent.append(e);return e};
+const peak=k=>R.reduce((best,r,i)=>r[k]>R[best][k]?i:best,0),L=R.length,first=S.first_divergence;
+const isKeys=S.limitations.includes("keys-only"),same=S.all_inputs_dispatched&&S.alignment.matched&&!isKeys;
+$('game').textContent='Minecraft '+D.game+'  /  '+L+' 个输入样本';
+$('flag').textContent=isKeys?'近似重演 · 仅按键':!same?'起点或输入不完整':first?'轨迹存在偏差':'起点一致 · 未越过偏差阈值';
+if(!same||first)$('flag').classList.add('warn');
+$('meta').textContent='原记录第 '+A.first+'–'+A.last+' 刻　/　后台重演第 '+B.first+'–'+B.last+' 刻　/　'+f(A.duration_ms/1000,2)+' 秒与 '+f(B.duration_ms/1000,2)+' 秒';
+function stat(name,value,note){let e=add($('stats'),'article','');add(e,'small',name);add(e,'b',value);add(e,'small',note)}
+stat('完成输入',B.ticks+' / '+A.ticks+' 刻','刻末按键差异 '+S.post_tick_key_differences+' 刻');
+stat('最长客户端刻间隔',f(A.worst_tick_ms)+' → '+f(B.worst_tick_ms),'毫秒　·　原记录 → 重演');
+stat('控制限流日志',A.rate_control+' → '+B.rate_control+' 条','日志时间精确到秒');
+stat('终点位移偏差',f(S.end_displacement_error,2)+' 格','最大偏差 '+f(S.max_displacement_error,2)+' 格');
+let chart=$('chart'),i=peak('original_gap'),cursor,width,height,margin=43,sv,points=[];
+const pair=R.some(r=>Number.isFinite(r.original_speed))?['original_speed','replay_speed','速度 / 格每秒']:['displacement_error',null,'相对位移偏差 / 格'];
+function el(name,attrs,text){const node=document.createElementNS('http://www.w3.org/2000/svg',name);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v);if(text!=null)node.textContent=text;sv.append(node);return node}
+function x(n){return margin+width*n/Math.max(1,L-1)}
+function draw(){
+ chart.replaceChildren();sv=document.createElementNS('http://www.w3.org/2000/svg','svg');chart.append(sv);
+ width=Math.max(120,chart.clientWidth-margin-15);height=chart.clientHeight;points=[];
+ let dy=(height-24)/2;
+ for(const [band,[k1,k2,title]] of [['original_gap','replay_gap','客户端刻间隔 / 毫秒'],pair].entries()){
+  const y0=dy*band+31,H=dy-44,top=Math.max(1,Math.ceil(Math.max(...R.flatMap(r=>[r[k1]||0,r[k2]||0]))/5)*5);
+  const y=v=>y0+H-v/top*H;
+  el('text',{x:0,y:y0-12,fill:'#274956','font-size':12,'font-weight':600},title);
+  for(const v of [0,top/2,top]){
+   el('line',{x1:margin,x2:x(L-1),y1:y(v),y2:y(v),stroke:'#e2eae9'});
+   el('text',{x:margin-8,y:y(v)+4,fill:'#627886','font-size':11,'text-anchor':'end'},String(v));
+  }
+  for(const [k,color] of [[k1,'#008372'],[k2,'#cc692b']]) {
+   if(!k)continue;
+   let d='',start=true;
+   R.forEach((r,n)=>{if(Number.isFinite(r[k])){d+=(start?'M':'L')+x(n).toFixed(2)+' '+y(r[k]).toFixed(2);start=false}else start=true});
+   el('path',{d,fill:'none',stroke:color,'stroke-width':1.7,'stroke-linejoin':'round',opacity:.9});
+   points.push([el('circle',{r:4,fill:color,stroke:'#fff','stroke-width':1.5}),k,y]);
+  }
+ }
+ cursor=el('line',{x1:margin,x2:margin,y1:25,y2:height-32,stroke:'#294755','stroke-dasharray':'4 3'});
+ for(let j=0;j<=4;j++){const n=Math.round((L-1)*j/4);el('text',{x:x(n),y:height-5,'font-size':11,'text-anchor':'middle',fill:'#5e7381'},String(R[n].index+1))}
+ show(i)
+}
+function show(n){
+ i=Math.max(0,Math.min(L-1,n));const r=R[i];$('slider').value=i;
+ cursor.setAttribute('x1',x(i));cursor.setAttribute('x2',x(i));
+ for(const [node,k,y] of points){node.setAttribute('cx',x(i));node.setAttribute('cy',y(r[k]||0));node.setAttribute('visibility',Number.isFinite(r[k])?'visible':'hidden')}
+ $('index').textContent=(r.index+1)+' / '+A.ticks;
+ let read=$('read'); read.replaceChildren();add(read,'span','');add(read,'b','原记录','a');add(read,'b','重演','b');
+ for(const [name,a,b] of [['客户端刻',r.source_tick,r.replay_tick],['间隔 / ms',f(r.original_gap),f(r.replay_gap)],['速度',f(r.original_speed,2),f(r.replay_speed,2)],['横滚 / °',f(r.original_roll),f(r.replay_roll)],...['X','Y','Z'].map((k,j)=>[k,f(r.original_position[j]),f(r.replay_position[j])])]){
+ add(read,'span',name);add(read,'b',a);add(read,'b',b)}
+ $('keys').replaceChildren();
+ const names={star_thrust:'推进',star_rise:'上升',star_bank_left:'左滚',star_bank_right:'右滚',star_brake:'制动',star_boost:'加速',star_sink:'下降',togglePerspective:'切换视角'};
+ for(const key of r.keys){let name=key.split('.').pop();let chip=add($('keys'),'span',names[name]||name);chip.title=key}
+ if(!r.keys.length)add($('keys'),'span','没有按下的映射');
+ $('difference').textContent='相对位移偏差 '+f(r.displacement_error,3)+' 格　·　偏航差 '+f(r.yaw)+'°'
+}
+$('slider').max=L-1;$('slider').oninput=e=>show(Number(e.target.value));$('prev').onclick=()=>show(i-1);$('next').onclick=()=>show(i+1);
+document.onkeydown=e=>{if(e.target===$('slider'))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(i+(e.key==='ArrowLeft'?-1:1))}};
+for(const [name,index] of [['原记录最长刻',peak('original_gap')],['重演最长刻',peak('replay_gap')],['首次偏差',first?R.findIndex(r=>r.index===first.index):-1],['最大偏差',peak('displacement_error')]])if(index>=0)add($('jumps'),'button',name).onclick=()=>show(index);
+function drag(e){show(Math.round((e.clientX-chart.getBoundingClientRect().left-margin)/width*(L-1)))}
+chart.onpointerdown=e=>{chart.setPointerCapture(e.pointerId);drag(e)};chart.onpointermove=e=>{if(chart.hasPointerCapture(e.pointerId))drag(e)};
+$('diagnosis').textContent=(isKeys?'本次仅重演按键，未重演鼠标增量或手柄轴值。':'已按记录提交玩法按键和可用的鼠标增量。')+
+ (first?'输入序号 '+(first.index+1)+' 首次超过 0.5 格相对位移偏差或 3° 角度偏差。':'在可比较的样本中，相对位移偏差不超过 0.5 格，角度偏差不超过 3°。')+
+ '每次运行的渲染节奏、服务端更新时机和模组内部状态可能不同。判断修复时应检查原故障的触发条件和实际结果。';
+for(const name of ['模组','原记录','后台重演',...[...new Set([...Object.keys(D.old),...Object.keys(D.new)])].flatMap(k=>[k,D.old[k]||'—',D.new[k]||'—'])])add($('versions'),'div',name);
+const E=S.environment;
+$('env').textContent='构建发生变化的模组　'+(E.changed_mods.join('、')||'无')+'　·　旧记录未保存的环境字段　'+(E.unknown_baseline.join('、')||'无')+'　·　内部鼠标接管状态差异 '+S.grab_differences+' 刻';
+draw();new ResizeObserver(draw).observe(chart);
+</script></body></html>
