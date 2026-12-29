@@ -1,4 +1,4 @@
-"""Bounded vanilla smoke test. Only the test game's window on a new non-input desktop may receive keys."""
+"""Guest-only smoke tests. A separate Win32 desktop does not isolate the user's physical mouse."""
 from __future__ import annotations
 import os
 from pathlib import Path
@@ -23,6 +23,8 @@ def require_windows():
 
 
 def smoke(a):
+    check(getattr(a,"isolated_guest",False),
+          "已阻止后台打开 MC。独立桌面仍可能限制鼠标。工作机请用 prepare，等用户接手后再 take。smoke 仅供单独的虚拟机或专用测试机")
     import plain
     require_windows()
     import win32service as ws,win32process as wp,win32event
@@ -37,7 +39,7 @@ def smoke(a):
     s=plain.prepare(a,private=True)
     check(not plan or plan["minecraft"]==s.meta["minecraft"],"重演需要相同游戏版本")
     bindings=plain_replay.prepare_bindings(s,plan)
-    s.save(desktop=name,replay=plan,replayBindings=bindings)
+    s.save(desktop=name,replay=plan,replayBindings=bindings,isolated_guest=True)
     si=wp.STARTUPINFO()
     si.lpDesktop=name
     cmd=subprocess.list2cmdline([sys.executable,"-B","-X","utf8",str(Path(__file__).resolve()),str(s.root),name,str(a.walk)])
@@ -81,6 +83,7 @@ def target(s,name):
     s.refresh()
     check(s.private and s.meta.get("desktop")==name and s.meta["phase"]=="TEST","仅操作本轮后台自动测试")
     h,state=s.ensure_target()
+    check(state["cursorScope"]!="matches-game","测试窗口限制光标，已中止模拟输入")
     check(h in [int(x) for x in here.EnumDesktopWindows()] and h not in [int(x) for x in active.EnumDesktopWindows()]
           and win32process.GetWindowThreadProcessId(h)[1]==s.meta["pid"] and win32gui.GetClassName(h)=="GLFW30",
           "窗口不属于独立测试桌面")
@@ -98,6 +101,7 @@ def wait_for(s,signals,timeout):
     end=time.monotonic()+timeout
     while time.monotonic()<end:
         state=s.observer()
+        check(not state.get("totals",{}).get("private-cursor-abort"),"检测到独立桌面限制鼠标，已请求结束此局")
         check(s.live() and state.get("online"),"测试端或监测器已退出")
         if all(state.get("totals",{}).get(k,0)>0 for k in signals):return True
         time.sleep(.25)
@@ -106,10 +110,10 @@ def wait_for(s,signals,timeout):
 
 def worker(s,name,walk):
     import win32con as k
-    check(s.private and s.meta["desktop"]==name and 0<=walk<=8,"会话不匹配")
+    check(s.private and s.meta.get("isolated_guest") is True and s.meta["desktop"]==name and 0<=walk<=8,"会话不匹配")
     assert_desktop(name)
     out={"verified":False,"minecraft":s.meta["minecraft"],"privateDesktop":True,"joined":False,
-         "coTickProbe":False,"loaded_mods":s.meta["loaded_mods"],"walkRequested_s":walk}
+         "coTickProbe":bool(s.meta.get("probe")),"loaded_mods":s.meta["loaded_mods"],"walkRequested_s":walk}
     proc=None
     try:
         proc=s.launch()
@@ -137,7 +141,7 @@ def worker(s,name,walk):
         out["error"]=str(e) if isinstance(e,ValueError) else type(e).__name__
     finally:
         try:
-            if s.live():target(s,name)
+            if s.live():assert_desktop(name)
             result=s.stop()
             out["saved"]=result.get("saved",False)
             if proc is not None:out["exitCode"]=proc.wait(timeout=10)

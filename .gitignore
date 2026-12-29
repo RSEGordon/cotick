@@ -14,6 +14,7 @@ runs/
 **/.cotick
 **/.cotick-plain
 **/plain.json
+!channels/plain.json
 **/sensor.json
 **/sensor.lock
 **/smoke.json
@@ -24,7 +25,12 @@ runs/
 *.zip
 *.class
 *.jar
-!assets/CoTick-*.jar
+*.java
+**/preferences.json
+**/probe.json
+**/cotick-samples.csv
+**/build/
+**/probe-result.json
 __pycache__/
 *.py[cod]
 *.tmp

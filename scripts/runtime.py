@@ -9,7 +9,6 @@ import re
 import secrets
 import shutil
 import subprocess
-import tempfile
 import time
 import zipfile
 
@@ -17,10 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PRODUCT = "同刻 CoTick"
 MOD_ID = "cotick"
 LEGACY_MOD_ID = "mc_agent_bridge"
-PROBE_IDS = frozenset((MOD_ID, LEGACY_MOD_ID))
+PROBE_IDS = frozenset((MOD_ID, LEGACY_MOD_ID, "cotick_local"))
 MARKER = ".cotick"
 LEGACY_MARKER = ".mc-agent-lab"
-JAR = "CoTick-3.0.0+26.2.jar"
 VERSION = "26.2"
 DATA_VERSION = 4903
 
@@ -224,48 +222,56 @@ def inspect_mod(jar):
     return {"id":meta["id"], "version":meta["version"], "file":jar.name, "sha256":sha(jar)}
 
 
-def validate_mods(args):
-    check((ROOT/"assets"/JAR).is_file(),"当前为无探针版。请用 plain prepare 或 plain attach，深度探针另见完整包")
-    jars = [ROOT/"assets"/JAR] + [p.resolve() for p in args.mod]
+def validate_mods(args,info,cp,dry):
+    jars = [p.resolve() for p in args.mod]
     records = [inspect_mod(p) for p in jars]
-    check(records[0]["id"]==MOD_ID and records[0]["version"]=="3.0.0+26.2", "探针版本不符")
     ids = {m["id"] for m in records}
-    check(len(records) == len(ids) == len({p.name.lower() for p in jars}), "重复 Mod ID 或 JAR 文件名")
-    check(LEGACY_MOD_ID not in ids, "同刻 CoTick 已自带探针，不能再加载旧版探针")
-    check(not ids.intersection({"aero_lab","aero_lab_pad"}), "固定隐藏探针不能与本探针同用")
-    return jars, records
+    check(not ids.intersection(PROBE_IDS|{"aero_lab","aero_lab_pad"}),"不能额外加载调试探针")
+    if not dry:
+        from probe_compat import build as compatibility
+        result = compatibility(info,cp)
+        path = Path(result["jar"])
+        bridge = inspect_mod(path)
+        check(bridge["id"]==MOD_ID and bridge["version"]=="3.0.0+26.2" and
+              bridge["sha256"]==result["sha256"],"兼容探针版本或校验不符")
+        jars.insert(0,path)
+        records.insert(0,bridge)
+    check(len(records)==len({m["id"] for m in records})==len({p.name.lower() for p in jars}),"重复 Mod ID 或 JAR 文件名")
+    return jars,records
 
 
 def build(args):
-    check((ROOT/"bridge/src").is_dir(),"当前安装不含探针源码。无 Mod 模式无需构建，请用 plain -h")
-    info, cp = layout(args)
-    javac = Path(info["java"]) / "bin/javac.exe"
-    check(javac.is_file(), "编译需要包含 javac 的 JDK 25")
-    out = args.out.resolve()
-    check(out.suffix.lower() == ".jar" and not out.exists(), "为构建指定一个未使用的 .jar 路径")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    sources = sorted((ROOT/"bridge/src").rglob("*.java"))
-    resources = ROOT/"bridge/resources"
-    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
-        classes = Path(tmp)
-        subprocess.run([javac, "--release", "25", "-proc:none", "-encoding", "UTF-8", "-cp", cp,
-                        "-d", classes, *sources], check=True)
-        with zipfile.ZipFile(out,"x") as z:
-            for folder in (resources, classes):
-                for path in sorted(folder.rglob("*")):
-                    if path.is_file():
-                        member = zipfile.ZipInfo(path.relative_to(folder).as_posix())
-                        z.writestr(member, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-    return inspect_mod(out)
+    from probe_compat import build as compatibility
+    info,cp = layout(args)
+    out = clean(args.out)
+    check(out.suffix.lower()==".jar" and not out.exists() and not out.is_relative_to(ROOT),
+          "请在 Skill 目录外指定未使用的 .jar 路径")
+    install = Path(info["source"])
+    if info["source_kind"]=="instance":
+        install = install.parent.parent
+    check(not out.is_relative_to(install),"不写入游戏安装目录")
+    result = compatibility(info,cp)
+    out.parent.mkdir(parents=True,exist_ok=True)
+    with Path(result["jar"]).open("rb") as src,out.open("xb") as dest:
+        shutil.copyfileobj(src,dest)
+    check(sha(out)==result["sha256"],"复制构建产物时发生变化")
+    return {**inspect_mod(out),"cached":result["cached"]}
+
+
+def check_launch(args):
+    check(getattr(args,"take",False) or getattr(args,"isolated_guest",False),
+          "工作机默认禁止后台启动 MC。等用户明确接手后用 --take，后台实验仅限单独的虚拟机或专用测试机")
 
 
 def prepare(args, dry=False):
+    if not dry:
+        check_launch(args)
     info, cp = layout(args)
-    jars, mods = validate_mods(args)
+    jars, mods = validate_mods(args,info,cp,dry)
     info["mods"] = mods
     info["flyme_dev"] = bool(args.flyme_dev)
     info["hotkeys"] = not args.no_hotkeys
-    info.update(product=PRODUCT,tool_id=MOD_ID,scripts_version="3.1.1",on_return=args.on_return,hud=not args.no_hud,
+    info.update(product=PRODUCT,tool_id=MOD_ID,scripts_version="4.0.0",on_return=args.on_return,hud=not args.no_hud,
                 captures=not args.no_captures,gamepad=args.gamepad,monitor=True,gap_ms=args.gap_ms,
                 replay_binds=args.replay_bind,java_version=Path(info["java"]).name,
                 host={"os":platform.system(),"release":platform.release(),"arch":platform.machine(),"logical_cpu":os.cpu_count()})
@@ -343,7 +349,8 @@ overrideHeight:{h}
     info["options_sha256"]=sha(game/"options.txt")
     if getattr(args,"expected_inputs",None):
         for k,v in args.expected_inputs.items():
-            check(info.get(k)==v,f"重建时环境有变动 {k}，未启动")
+            actual = [item for item in mods if item["id"] not in PROBE_IDS] if k=="mods" else info.get(k)
+            check(actual==v,f"重建时环境有变动 {k}，未启动")
     env = {k:v for k,v in os.environ.items() if k.upper() in {
         "WINDIR","SYSTEMROOT","SYSTEMDRIVE","COMSPEC","PATH","PATHEXT","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS"}}
     env.update(ALSOFT_DRIVERS="null", TEMP=str(game/"temp"), TMP=str(game/"temp"),

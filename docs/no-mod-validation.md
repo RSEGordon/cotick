@@ -1,12 +1,10 @@
 # 同刻 3.1 无探针实测
 
-## 如何验证
+本页只记录 3.1 的历史测试。4.0 不再在工作机运行独立桌面测试，见[新版验证记录](validation-4.md)。
+
+## 当时的验证方法
 
 Windows x64，本机 Java 21 或 25。每局新建独立目录，使用已安装客户端的原版入口。先不加数据包验证进世界、F2、F3+L、保存退出。再用下列带轨迹的单独实验核对玩家动作。两组均未在日常客户端安装文件。
-
-```powershell
-python -B -X utf8 scripts/cotick.py plain smoke $run --instance $instance --trace --walk 2 --html "$run/review.html" --csv "$run/readings.csv"
-```
 
 下表是各版本一次实测，供核对信号是否可得。1.21.1 把 `--walk 2` 替换为 `--seat minecraft:minecart`。其余版本按表使用不同的时长。各局均有有效截图、客户端与集成服原版记录、服务端停止后的保存记录，游戏退出码为 0。存档的 `ServerBrands` 为 `vanilla`，`WasModded` 为 0。
 

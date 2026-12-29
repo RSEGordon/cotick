@@ -2,7 +2,7 @@
 
 ## 载具协作示例
 
-按实际 `fabric.mod.json` 选取版本及依赖。装有前缀的 JAR 也按元数据识别。以下变量是明确核对过的本机文件路径。要交给用户才使用 `--take`。后台自动回归可省去它。
+按实际 `fabric.mod.json` 选取版本及依赖。装有前缀的 JAR 也按元数据识别。以下变量是明确核对过的本机文件路径。要交给用户才使用 `--take`。本示例只用于已备好 26.2 兼容桥且用户明确要求接手的情况。日常任务先看[脚本版载具验证](plain.md)。
 
 ```powershell
 python -X utf8 $cli start $run --instance $versionDir --mod $fabricApi --mod $flyme --mod $hiore --mod $jagger --pack $dropletZip --flyme-dev --seat aerobatics:droplet --take

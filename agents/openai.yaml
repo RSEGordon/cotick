@@ -1,4 +1,4 @@
 interface:
   display_name: "同刻 CoTick"
-  short_description: "默认无 Mod 调试 Minecraft，支持窗口交接、后台观测、原版性能分析和轨迹对照"
-  default_prompt: "用 $cotick 调试这个 MC 问题，优先用脚本和原版功能。我说“我来”时把游戏交给我，并在后台继续看数据。"
+  short_description: "协作排查 MC 卡顿、锁鼠标和输入异常，按需在本地编译最小探针"
+  default_prompt: "用 $cotick 看看我的 MC 问题。先查现有证据，不要自动开游戏。我说“我来”时把指定的 MC 交给我，你在后台看数据。"

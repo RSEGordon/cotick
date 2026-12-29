@@ -128,9 +128,9 @@ class Plain:
         obs=self.observer()
         return {"mode":m["mode"],"phase":m["phase"],"gameDir":m["game"],"minecraft":m.get("minecraft"),
                 "pid":m.get("pid"),"alive":alive,"os":ui,"foregroundVerified":ui["foreground"],
-                "cursorWarning":not ui["foreground"] and ui["cursorScope"]=="matches-game",
+                "cursorWarning":(self.private or not ui["foreground"]) and ui["cursorScope"]=="matches-game",
                 "cursorGuard":m.get("cursor_guard",False),"traceRequested":bool(m.get("trace")),"seatRequested":m.get("seat"),
-                "observer":obs, "loaded_mods":m.get("loaded_mods"),"coTickProbe":None if self.attached else False}
+                "observer":obs, "loaded_mods":m.get("loaded_mods"),"coTickProbe":None if self.attached else bool(m.get("probe"))}
 
     def ensure_target(self):
         check(self.live(),"目标进程已退出或被替换")
@@ -158,6 +158,7 @@ class Plain:
 
     def launch(self,timeout=90):
         check(not self.attached and self.meta["phase"]=="READY","仅新建实例可启动")
+        check(not self.private or self.meta.get("isolated_guest") is True,"工作机禁用独立桌面自动测试")
         proc=launch.start(self.meta)
         self.save(phase="TEST" if self.private else "USER",started_ms=now_ms())
         self.event("started")

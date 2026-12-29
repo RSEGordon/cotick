@@ -53,19 +53,40 @@ def live(meta):
     return bool(meta.get("created")) and process_stamp(meta["pid"]) == meta["created"]
 
 
-def cursor_scope(hwnd):
-    """Windows has no owner field on the clip rectangle. Observe only, never unclip a different app."""
+def cursor_info(hwnd=None):
+    """Use one physical-pixel coordinate system even when Python started DPI unaware."""
+    setter = getattr(ui,"SetThreadDpiAwarenessContext",None)
+    previous = None
+    if setter:
+        setter.argtypes = (c.c_void_p,)
+        setter.restype = c.c_void_p
+        previous = setter(-4)
+    try:
+        return _cursor_info(hwnd)
+    finally:
+        if previous:
+            setter(previous)
+
+
+def _cursor_info(hwnd):
+    """Windows has no owner field on the clip rectangle. Never change the global clip."""
     clip=wt.RECT()
-    if not ui.GetClipCursor(c.byref(clip)): return "unavailable"
+    if not ui.GetClipCursor(c.byref(clip)): return {"cursorScope":"unavailable"}
     left,top,width,height=(ui.GetSystemMetrics(i) for i in (76,77,78,79))
+    info={"clip":[clip.left,clip.top,clip.right,clip.bottom],
+          "desktop":[left,top,left+width,top+height]}
     def matches(x,y,w,h):
         return abs(clip.left-x)<=1 and abs(clip.top-y)<=1 and abs(clip.right-x-w)<=1 and abs(clip.bottom-y-h)<=1
-    if matches(left,top,width,height): return "desktop"
+    if matches(left,top,width,height): return dict(info,cursorScope="desktop")
     box=wt.RECT()
     origin=wt.POINT(0,0)
     if hwnd and ui.GetClientRect(hwnd,c.byref(box)) and ui.ClientToScreen(hwnd,c.byref(origin)):
-        if matches(origin.x,origin.y,box.right-box.left,box.bottom-box.top): return "matches-game"
-    return "other-bounds"
+        if matches(origin.x,origin.y,box.right-box.left,box.bottom-box.top):return dict(info,cursorScope="matches-game")
+    return dict(info,cursorScope="other-bounds")
+
+
+def cursor_scope(hwnd):
+    return cursor_info(hwnd)["cursorScope"]
 
 
 def window(pid, hwnd):

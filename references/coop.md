@@ -1,24 +1,23 @@
-# 从后台准备到同局交接
+# 26.2 的兼容协作模式
 
 ## 找到工具和实例
 
-将压缩包顶层的 `cotick` 目录放在 `$HOME/.codex/skills/` 下。检查 `cotick/SKILL.md` 后，在 Codex 中用 `$cotick` 调用同刻 CoTick。升级时把原来的 `mc-agent-lab` 目录备份到 skills 目录外，保留已有的实验目录。随包 Mod 由启动脚本自动加载。
+将压缩包顶层的 `cotick` 目录放在 `$HOME/.codex/skills/` 下。检查 `cotick/SKILL.md` 后，在 Codex 中用 `$cotick` 调用同刻 CoTick。升级时把原来的 `mc-agent-lab` 目录备份到 skills 目录外，保留已有的实验目录。需要完整模式和[本地编译的旧版协作桥](bridge.md)。日常任务请先用[普通脚本](plain.md)。
 
-PowerShell 示例。安装位置不同就换成当前 Skill 的目录。需要 Windows x64、Python 3.11+、Java 25 和本机已安装的 Fabric 26.2。基础模式使用 Python 标准库和随包的探针，读取已关闭存档另需 nbtlib，定位普通窗口另需 psutil。
+PowerShell 示例。安装位置不同就换成当前 Skill 的目录。需要 Windows x64、Python 3.11+、Java 25 和本机已安装的 Fabric 26.2。此模式使用 Python 标准库和 JDK 25，读取已关闭存档另需 nbtlib，定位普通窗口另需 psutil。
 
 ```powershell
 $cli = Join-Path $HOME '.codex/skills/cotick/scripts/cotick.py'
 $run = Join-Path (Get-Location) ('work/cotick-' + [guid]::NewGuid().ToString('N').Substring(0,10))
 python -X utf8 $cli doctor
-python -X utf8 $cli start $run
 ```
 
 - 已有本轮协作端时沿用原 `$run`，不要为接手新开一局。忘记路径时在本任务的 work 下找 `session.json`，核对 `.cotick`（旧局为 `.mc-agent-lab`）和 `status`。多局时根据任务、版本、PID、创建时间精确定位。
 - `doctor` 会找项目 `.sandbox` 和常见 MC 目录。也可在 `doctor`、`start`、`build` 后加 `--instance <完整版本目录>` 或 `--sandbox <含 lib 和 assets 的实验环境>`，加 `--jdk <JDK25>` 指定 Java。环境变量可用 `COTICK_INSTANCE`、`COTICK_SANDBOX`、`COTICK_JDK`。未设置新变量时兼容原 `MC_LAB_*` 变量。核对游戏 JAR 内的 26.2 / 4903、资源索引 32 和唯一 Fabric Loader。支持合并后的完整版本 JSON 或预备好的实验环境。
-- `start` 在全新目录创建静音、窗口化、禁止多人游戏的独立测试端。默认新建超平坦创造世界，`--menu` 停在主菜单，`--world <已关闭的世界>` 只进入副本。含链接、锁冲突或 DataVersion 不符时停止。不要复制运行中的世界。不会整包引入日常 mods。用 `--mod <本地JAR>` 逐个加入可信目标和依赖，`--pack <载具ZIP>` 可重复传入。只对新进程应用这些选项。
+- 工作机仅在用户明确提出接手且确实需要兼容桥时执行 `python -X utf8 $cli start $run --take`。不要后台开游戏。`start` 在全新目录创建静音、窗口化、禁止多人游戏的独立测试端。默认新建超平坦创造世界，`--menu` 停在主菜单，`--world <已关闭的世界>` 只进入副本。含链接、锁冲突或 DataVersion 不符时停止。不要复制运行中的世界。不会整包引入日常 mods。用 `--mod <本地JAR>` 逐个加入可信目标和依赖，`--pack <载具ZIP>` 可重复传入。只对新进程应用这些选项。
 - `start` 同时启动只属于本局的后台监测器。核实 `monitor_ready` 和 `status` 中的 `monitor.online`、`last_client_ms`、`last_server_ms`。若没有正常更新，检查 `bridge/observer.log` 和 `client.log`。可用 `monitor $run` 重连。`take` 不因观察进程故障而拖延。没有监听端口或计划任务，测试端退出后监测器会处理剩余标记再结束。
 - 要带固定配置用 `--config <可信顶层配置文件>`，按文件名放入新实例的 config 并单独保留输入副本。不带入完整日常配置。`--gamepad 0` 只在确实要观察指定手柄时选用，记录该槽位的 GLFW 标准轴和按钮。未明确需要时不采集。`--gap-ms 200` 调整长刻与长帧的提示阈值。`--on-return continue` 仅用于必须持续推进的实验，默认归还是 `hold`。
-- 提前指定真人操作时加 `--take`，启动后在目标就绪时交接。默认等待 120 秒，慢机器可调 `--timeout`。需要边启动边回应时选 `--no-wait`，用 `ready $run --timeout 5` 或 `status` 短查。已在加载时用户要立刻接手，直接 `take`。若在标题界面前就接手，会停止自动开世界，由用户选世界。
+- 指定 `--take` 后，启动后在目标就绪时交接。默认等待 120 秒，慢机器可调 `--timeout`。仅单独的测试机可在明确指定 `--isolated-guest` 后选 `--no-wait`，用 `ready $run --timeout 5` 或 `status` 短查。已在加载时用户要立刻接手，直接 `take`。若在标题界面前就接手，会停止自动开世界，由用户选世界。
 - 本机没有与目标匹配的依赖时，先找其他已安装资源或项目运行环境，说明实际缺项。不要拿空白世界的测试代替目标模组的验收。
 
 ## 同一局内的操作

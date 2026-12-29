@@ -1,15 +1,15 @@
 # 用脚本调试，不安装 CoTick Mod
 
-先只读现有证据。普通客户端可以由用户照常启动，观察无需整套游戏开发环境。要复现时，再决定是新建纯原版世界，还是只放入正在调试的目标模组与依赖。
+**工作机不要后台启动 MC。** 先只读现有证据。普通客户端可以由用户照常启动，观察无需整套游戏开发环境。要复现时，再决定是新建纯原版世界，还是只放入正在调试的目标模组与依赖。
 
 | 需要的证据 | 优先路径 | 可以证明的范围 |
 |---|---|---|
 | 已有日志或性能记录 | `follow`、`plain profile` | 日志中的事实，F3+L 记录的原版指标。无需重启 |
 | 我操作，你帮我看 | `plain attach`、`plain take`、`plain watch` | 原进程、焦点、光标裁剪范围、工作集、CPU、错误事件、截图打标及新增性能文件 |
-| 全程后台验证 | `plain smoke` | 独立桌面进世界、截图、原版性能记录和正常保存。可选短距离行走 |
+| 单独的测试机验证 | `plain smoke` | 须明确在单独的测试机或虚拟机。工作机禁用 |
 | 我想接手独立客户端 | `plain prepare` 后按需 `plain take` | 准备时没有游戏进程。首次接手才启动，交还后可恢复同一窗口 |
 | 玩家或载具如何移动 | 新建超平坦世界时加 `--trace` | 用原版数据包读集成服的游戏刻、位置、运动向量、偏航、俯仰、着地和可用的移动意图 |
-| 回归一小段输入 | `plain smoke --trace --replay` | 同版本按约 50 毫秒/刻重演，单独核对实际收到的动作和差异 |
+| 专用测试机回归输入 | `plain smoke --trace --replay` | 同版本按约 50 毫秒/刻重演，单独核对实际收到的动作和差异 |
 
 ## 准备环境
 
@@ -19,7 +19,6 @@ Windows x64、Python 3.11 或更高版本。只分析已有 ZIP 用 Python 标�
 $skill = Join-Path $HOME '.codex/skills/cotick'
 $cli = Join-Path $skill 'scripts/cotick.py'
 $run = Join-Path (Get-Location) ('work/cotick-' + [guid]::NewGuid().ToString('N'))
-python -B -X utf8 "$skill/scripts/update.py"
 python -B -X utf8 $cli plain list
 ```
 
@@ -86,23 +85,17 @@ python -B -X utf8 $cli plain stop $run
 
 独立游戏交还后最小化，继续采样。需要再次接手就 `plain take`。确认结束后才用 stop 请求正常关闭，核对保存记录。`plain attach` 的 back 不隐藏窗口，stop 只断开监测。只读接入未曾接手时可直接 stop。
 
-## 全程后台的一次性测试
+## 鼠标活动范围
 
-```powershell
-python -B -X utf8 $cli plain smoke $run --instance $instance --walk 2 --html "$run/test.html"
-```
+用 `python -B -X utf8 $cli plain cursor` 读取当前 DPI 下的物理像素区域，不启动客户端。`clip` 和 `desktop` 分别是当前限制与虚拟桌面的左、上、右、下。`desktop` 代表这一刻没有额外矩形限制。`other-bounds` 代表范围缩小，不能单凭此判定是哪个程序。查 `plain status` 还会对比本局 GLFW 客户区。
 
-独立的 Windows 桌面全程不切换，启动前核对桌面，每次按键前再核实桌面、窗口、进程和会话。只对这次创建的专用窗口发送消息，不模拟系统全局输入。默认拍一张 F2、完成 F3+L 记录，再保存退出。只有明确指定 `--walk` 才额外按住前进键，未启用轨迹时按键请求本身不能证明玩家移动。Windows 不支持把这个后台窗口直接移到当前输入桌面。预期真人参与就选择 prepare。已正常退出的纯净实验可用 `--world` 另开同条件副本，说明是新进程。
+用户反映锁鼠标时先停止自动任务队列，防止退出后又拉起下一个进程。查看该局会话、创建时间、前台、`cursor_scope` 和事件，再查当前范围。仅对已核实、没有交给用户的本次实验局请求正常结束。不能结束时说明原因。不得全局释放光标、移动鼠标或批量结束 Java。另一应用的限制也可能有正当用途。
 
 ## 可选的原版数据包和近似重演
 
-```powershell
-python -B -X utf8 $cli plain smoke $run --instance $instance --trace --walk 2
-$again = "$run-again"
-python -B -X utf8 $cli plain smoke $again --instance $instance --trace --replay $run --ticks 80
-```
+工作机可用 `plain prepare "$run" --instance "$instance" --trace`。准备后等用户明确接手。
 
-`--trace` 也可给 prepare 使用。只写入新建的 `game/saves/Lab/datapacks/cotick_trace`，拒绝对已存在的世界或只读客户端注入。函数按集成服游戏刻读取原版实体数据，使用本局专属前缀向本地单人游戏日志输出数值。开启该功能的隔离实例会隐藏聊天。不要将这个测试世界开放到局域网或用于正式游玩。数据包会增加命令、日志和采样开销，严谨的性能对照请关闭或两组保持相同条件。
+`--trace` 只写入新建的 `game/saves/Lab/datapacks/cotick_trace`，拒绝对已存在的世界或只读客户端注入。函数按集成服游戏刻读取原版实体数据，使用本局专属前缀向本地单人游戏日志输出数值。开启该功能的隔离实例会隐藏聊天。不要将这个测试世界开放到局域网或用于正式游玩。数据包会增加命令、日志和采样开销，严谨的性能对照请关闭或两组保持相同条件。
 
 在 1.21.7、1.21.10、1.21.11、26.2 上，原版玩家谓词提供前后左右、跳跃、潜行和疾跑的移动意图。1.21.1 只报告姿态与运动。输入来自服务端，不推断实体键位、鼠标增量、手柄原始轴或模组专用动作。已结束且连续的片段可按 `--from-tick` 指定起点，默认从首个动作开始，最长 160 刻。仅重放白名单中的七个动作，不执行记录中的命令，不自动导入源局的模组。按实际游戏接收的动作核对 `replay.sameActions`、`mismatchedTicks` 和 `firstDifference`。按首次有效动作对齐，忽略两端静止段。启动验收通过不代表输入或轨迹精确一致。
 
@@ -112,6 +105,13 @@ python -B -X utf8 $cli plain smoke $again --instance $instance --trace --replay 
 
 - 纯原版验收用 `--trace --seat minecraft:minecart`。有 `vehicle` 记录才说明实际乘坐。
 - 调试 FlyMe 时允许明确指定可信的本地 Fabric 目标与依赖，例如 `--mod $fabricApi --mod $flyme --mod $hiore --mod $jagger --pack $dropletZip --flyme-dev --trace --seat aerobatics:droplet`。不加载 CoTick 探针，不自动复制日常 mods。目标模组本身仍然需要。载具轨迹是骑乘实体的结果，可能是代理，不能据此推导机体横滚、油门或自定义物理。
-- 需要真实上车操作时去掉 `--seat`，让用户按真实流程完成。在原版谓词不够时先报告缺口，只有需求确实涉及专用信号且允许探针时才选[完整包的高级功能](coop.md)。
+- 需要真实上车操作时去掉 `--seat`，让用户按真实流程完成。在原版谓词不够时先报告缺口，只有需求确实涉及专用信号且用户选了完整版时才读 `references/probe.md`。
 
 运行记录、日志和性能原始文件留在本机。工具只汇总分类、白名单数值和手动标注。HTML/CSV 可能含测试位置与标注，分享前应检查。原始 ZIP 可能含设备、账号和环境细节，勿直接上传。
+
+
+## 仅面向单独的测试机
+
+Windows 的新桌面不能保证隔离全局鼠标裁剪。工作机一律不运行自动客户端。`plain smoke` 和 `probe smoke` 默认在准备之前退出。只有人工确认当前运行环境是单独的虚拟机或专用测试机，才可在该机器上明确指定本次 `--isolated-guest`。这个参数只是操作者声明，脚本无法凭参数隔离硬件。它不保存，不从完整版偏好推导。不要在用户办公的机器上添加该参数。
+
+专用测试机还会在非输入桌面内复核进程、桌面与窗口。看到鼠标范围匹配游戏时，停止模拟输入并请求关闭本局，检查 `private-cursor-abort`。不自动重试。需要核实动作时用 `--trace`。重演只读取连续动作记录，核对 `missingActions` 与 `sameActions`。

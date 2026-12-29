@@ -171,15 +171,27 @@ def flat_world(path,meta):
     save(path/'level.dat',{"Data":level})
 
 
-def prepare(game,instance,jdk=None,world=None,menu=False,size=(1280,720),fps=60,trace=False,seat=None,mods=(),packs=(),flyme_dev=False):
-    meta,_=layout(instance,jdk,True,bool(mods))
+def prepare(game,instance,jdk=None,world=None,menu=False,size=(1280,720),fps=60,trace=False,seat=None,mods=(),packs=(),flyme_dev=False,probe=None):
+    meta,_=layout(instance,jdk,True,bool(mods or probe))
     check(not (trace or seat) or not (menu or world),"轨迹数据包只能在新建隔离超平坦世界启用")
     check(not seat or trace,"自动就座需要同时启用 --trace")
     jars=[clean(p) for p in mods]
     records=[runtime.inspect_mod(p) for p in jars]
     ids={r["id"] for r in records}
     check(len(ids)==len(jars)==len({p.name.lower() for p in jars}),"发现重复 Mod ID 或文件名")
-    check(not ids.intersection(runtime.PROBE_IDS|{"aero_lab","aero_lab_pad"}),"plain 模式禁止加载调试探针")
+    check(not ids.intersection(runtime.PROBE_IDS|{"aero_lab","aero_lab_pad","cotick_local"}),"禁止通过 --mod 加载调试探针")
+    if probe:
+        import preference
+        preference.require_full()
+        local=clean(probe["jar"])
+        rec=runtime.inspect_mod(local)
+        check(rec["id"]=="cotick_local" and rec["sha256"]==probe["sha256"] and
+              probe["client_sha256"]==meta["game_sha256"] and (not probe["mod"] or probe["mod"] in records)
+              and local.name.lower() not in {p.name.lower() for p in jars},"探针、客户端或待测 Mod 不匹配")
+        jars.append(local)
+        records.append(rec)
+        ids.add(rec["id"])
+        meta["probe"]={k:probe[k] for k in ("key","sha256","signals")}
     check(not (flyme_dev or packs) or "flymetothemcoo" in ids,"载具包或开发开关需要指定 FlyMe")
     check(not seat or seat=="minecraft:minecart" or flyme_dev and re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_./-]+",seat),"需要受支持的载具 ID")
     check(len({p.name.lower() for p in packs})==len(packs) and all(p.suffix.lower()==".zip" and zipfile.is_zipfile(p) for p in packs),"只接受文件名互异的载具 ZIP")
@@ -224,7 +236,13 @@ def prepare(game,instance,jdk=None,world=None,menu=False,size=(1280,720),fps=60,
 
 
 def start(meta):
+    check(meta.get("phase")=="READY" and (meta.get("mode")=="plain" or
+          meta.get("mode")=="private" and meta.get("isolated_guest") is True),"未获本次启动授权，已阻止后台开游戏")
     game=clean(meta["game"])
+    if meta.get("probe") or "cotick_local" in meta["loaded_mods"]:
+        import preference
+        preference.require_full()
+        check(meta.get("probe") and "cotick_local" in meta["loaded_mods"],"探针配置不完整")
     current,cp=layout(meta["source"],meta["java"],True,bool(meta["loaded_mods"]))
     check(all(meta[k]==current[k] for k in current),"准备后运行环境发生变化，请重新准备")
     check(not (game/'client.log').exists() and runtime.sha(game/"options.txt")==meta["options_hash"],"实例已启动或选项已变更")
@@ -243,6 +261,7 @@ def start(meta):
          "-cp",cp,current["main"],"--username","CoTick","--uuid","bc02d148-450f-474e-a044-29cb1d333b37","--accessToken","0",
          "--version",meta['minecraft'],"--gameDir",str(game),"--assetsDir",current["assets"],"--assetIndex",current["asset_index"],
          "--width",str(w),"--height",str(h),"--disableMultiplayer","--disableChat"]
+    if meta.get("probe"):cmd.insert(1,"-Dcotick.local="+meta["session"])
     if meta["flyme_dev"]:cmd.insert(1,"-Dflymetothemcoo.devHooks=true")
     if meta['scene']!='menu':cmd+=["--quickPlaySingleplayer","Lab"]
     check(len(subprocess.list2cmdline(cmd))<32760,"Java 类路径过长")

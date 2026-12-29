@@ -89,6 +89,24 @@ class Files:
         except OSError:return []
 
 
+def cursor_warning(view,private=False):
+    return bool(view["matched"] and (private or not view["foreground"]) and view["cursorScope"]=="matches-game")
+
+
+def abort_private(s,view):
+    """Stop only the verified disposable guest, never touch the user's foreground application."""
+    if not (s.private and not s.attached and s.meta.get("hwnd") and s.meta["phase"]=="TEST" and
+            cursor_warning(view,True)):
+        return False
+    current=s.refresh().window()
+    if not (s.live() and s.meta["phase"]=="TEST" and cursor_warning(current,True)):
+        return False
+    post=winlocal.ui.PostMessageW
+    post.argtypes=(wt.HWND,wt.UINT,wt.WPARAM,wt.LPARAM)
+    post(s.meta["hwnd"],0x10,0,0)
+    return True
+
+
 class CursorGuard:
     """Only a previously foreground, dedicated game may be minimized. No global cursor change."""
     def __init__(self):
@@ -165,12 +183,14 @@ def run(s):
             import plain_launch
             windows=plain_launch.handles(pid)
             if len(windows)==1:ui=winlocal.window(pid,windows[0])
-        flag=ui["matched"] and not ui["foreground"] and ui["cursorScope"]=="matches-game" and not s.private
+        flag=cursor_warning(ui,s.private)
         view=(ui["foreground"],ui["minimized"],flag)
         if prev and alive:
             if view[0]!=prev[0]:event("focused" if view[0] else "unfocused")
             if view[1]!=prev[1]:event("minimized" if view[1] else "restored")
-        if flag and (not prev or not prev[2]):event("cursor-warning")
+        if flag and (not prev or not prev[2]):event("cursor-warning",private=s.private)
+        if prev and prev[2] and not flag and ui["cursorScope"]=="desktop":event("cursor-restored")
+        if flag and not count["private-cursor-abort"] and abort_private(s,ui):event("private-cursor-abort")
         if s.meta.get("hwnd") and guard.update(s,ui):event("cursor-minimize-request")
         prev=view
         rotated,lines=cursor.poll()
@@ -216,7 +236,7 @@ def run(s):
         if start-last_t>2:event("gap",duration_ms=round((start-last_t)*1000))
         last_cpu,last_t=cpu,start
         sample={"ms":now_ms(),"rss_mib":rss,"cpu_pct":pct,"foreground":ui["foreground"],"minimized":ui["minimized"],
-                "cursor_warning":flag,"warnings":counts["warn"],"errors":sum(counts[k] for k in ("error","fatal","glfw","out-of-memory","report-index-error"))}
+                "cursor_scope":ui["cursorScope"],"cursor_warning":flag,"warnings":counts["warn"],"errors":sum(counts[k] for k in ("error","fatal","glfw","out-of-memory","report-index-error"))}
         if alive:
             append(s.root/"samples.jsonl",sample)
             rows+=1
@@ -224,7 +244,7 @@ def run(s):
         put(path,{"ms":now_ms(),"session":s.token,"pid":pid,"worker":worker,"running":not final,"samples":rows,
                   "totals":dict(count),"recent":recent,"sample":sample,"motion":motion})
         if final:break
-        time.sleep(max(.05,.5-(time.monotonic()-start)))
+        time.sleep(max(.05,(.1 if flag else .5)-(time.monotonic()-start)))
 
 
 if __name__=="__main__":

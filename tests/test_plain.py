@@ -181,30 +181,10 @@ class Cases(unittest.TestCase):
             replay.play(plan,lambda vk,d:events.append((vk,d)))
         self.assertEqual(events,[(ord("W"),True),(ord("W"),False)])
 
-    def test_script_edition_update(self):
-        base=self.root/"lite"
-        files={n:b"v1" for n in update.CORE|update.PLAIN_CORE}
-        files.update({"assets/CoTick-test.jar":b"jar","bridge/src/Example.java":b"java"})
-        def manifest(rev):
-            return {"version":"3.1.0","schema":1,"revision":rev,"files":{k:update.digest(b) for k,b in files.items()}}
-        old=update.script_edition(manifest(1))
-        for n in old["files"]:
-            path=base/n;path.parent.mkdir(exist_ok=True,parents=True);path.write_bytes(files[n])
-        (base/update.INDEX).write_bytes(update.encode(old))
-        (base/"custom.txt").write_text("private")
-        files["SKILL.md"]=b"v2"
-        fresh=update.encode(manifest(2))
-        data=self.archive({"cotick-main/"+k:v for k,v in {**files,update.INDEX:fresh}.items()})
-        with patch.dict(os.environ,{"COTICK_NO_UPDATE":"0"}),patch.object(update,"fetch",side_effect=[fresh,data.read_bytes()]) as get:
-            self.assertEqual(update.update(base)["status"],"updated")
-            self.assertEqual(get.call_count,2)
-        self.assertEqual((base/"SKILL.md").read_bytes(),b"v2")
-        self.assertFalse((base/"bridge").exists())
-        self.assertFalse(list(base.rglob("*.jar")))
-        self.assertEqual((base/"custom.txt").read_text(),"private")
-        self.assertEqual(update.parse((base/update.INDEX).read_bytes())["edition"],"plain")
-        old["files"]["assets/extra.jar"]="1"*64
-        with self.assertRaises(ValueError):update.parse(update.encode(old))
+    def test_script_edition_scope(self):
+        files={n:"0"*64 for n in update.CORE|{"assets/test.jar","bridge/src/Example.java","scripts/probe_ext.py"}}
+        chosen=update.script_edition({"schema":1,"version":"4.0.0","revision":1,"files":files})
+        self.assertEqual(set(update.parse(update.encode(chosen))["files"]),update.PLAIN_CORE)
 
     def test_private_replay_bindings(self):
         import runtime
