@@ -28,7 +28,7 @@ def parser():
     add("plain","默认路径，无需 CoTick Mod。用 plain -h 查看交接、后台测试与性能分析")
     add("probe","按对话中的问题选择信号，在本机生成并编译最小探针。用 probe -h 查看")
     for action,help in [("doctor","只读核实本机环境、游戏版本和模组"),("build","从源码离线构建新的探针 JAR"),
-                        ("start","26.2 兼容入口。需要明确接手或独立测试机")]:
+                        ("start","26.2 协作桥。后台隐藏启动，有明确接手指令才加 --take")]:
         p=add(action,help,action=="start")
         source=p.add_mutually_exclusive_group()
         source.add_argument("--sandbox",type=Path,help="含 lib/minecraft-26.2.jar 和 assets 的实验环境")
@@ -59,7 +59,7 @@ def parser():
             controls=p.add_mutually_exclusive_group()
             controls.add_argument("--no-wait",action="store_true",help="登记进程后返回，另用 ready 核实")
             controls.add_argument("--take",action="store_true",help="目标就绪后直接交给用户")
-            p.add_argument("--isolated-guest",action="store_true",help="仅在单独虚拟机或专用测试机进行本次后台实验")
+            p.add_argument("--isolated-guest",action="store_true",help=argparse.SUPPRESS)
             p.add_argument("--timeout",type=float,default=120)
     add("ready","限时等到世界或指定主菜单就绪",True).add_argument("--timeout",type=float,default=15)
     add("status","读取心跳、控制权、Windows 前台和本刻遥测",True)
@@ -80,7 +80,7 @@ def parser():
         if cmd in ("replay","retest"):
             p.add_argument("--allow-offset",action="store_true",help="明确允许不同起点，仅作相对对照")
         if cmd=="retest":
-            p.add_argument("--isolated-guest",action="store_true",help="仅在单独虚拟机或专用测试机进行本次重演")
+            p.add_argument("--isolated-guest",action="store_true",help=argparse.SUPPRESS)
             p.add_argument("--world",type=Path,help="源局起始世界，需关闭且指纹一致")
             p.add_argument("--replace",type=Path,action="append",default=[],help="同 ID 的新目标模组 JAR，可指定多次")
             p.add_argument("--keep",action="store_true",help="重演结束后保留目标局并暂停")
@@ -138,8 +138,6 @@ def parser():
 
 
 def run(a):
-    if a.op in ("start","retest"):
-        runtime.check_launch(a)
     if a.op in ("build","start","retest"):
         preference.require_full()
     if a.op=="build":

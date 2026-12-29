@@ -85,6 +85,9 @@ class Session:
         if "events" in output:
             output["events"]=[{k:v for k,v in e.items() if k!="session"} for e in output["events"]]
         output["monitor"]=self.observer()
+        if self.meta.get("quiet"):
+            import quiet
+            output["quiet"]=quiet.status(self.root)
         output["pid"] = self.meta["pid"]
         output["live"] = alive
         output["age_ms"] = age = now_ms()-row["ms"] if row else None

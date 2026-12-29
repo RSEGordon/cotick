@@ -1,4 +1,4 @@
-"""Guest-only smoke tests. A separate Win32 desktop does not isolate the user's physical mouse."""
+"""Automatic desktop tests with per-process GLFW mouse protection and caller-side clip auditing."""
 from __future__ import annotations
 import os
 from pathlib import Path
@@ -13,6 +13,8 @@ from plain_session import Plain,put
 import plain_replay
 from runtime import check,jsonfile,clean
 import winlocal
+import window_guard
+import quiet
 
 
 def require_windows():
@@ -22,9 +24,38 @@ def require_windows():
         raise ValueError("独立桌面测试需要 pywin32。无需安装游戏 Mod，其他 plain 命令也不依赖 pywin32") from None
 
 
+class PrivateChild:
+    """pywin32 preserves lpDesktop, including for the JVM. No fallback to the input desktop."""
+    def __init__(self,desktop,cmd,cwd,env,log):
+        import msvcrt,win32process as wp,win32con as k
+        assert_desktop(desktop)
+        si=wp.STARTUPINFO()
+        si.lpDesktop=desktop
+        si.dwFlags=k.STARTF_USESTDHANDLES
+        with open(os.devnull,"rb") as null:
+            si.hStdInput=msvcrt.get_osfhandle(null.fileno())
+            si.hStdOutput=si.hStdError=msvcrt.get_osfhandle(log.fileno())
+            handles=(si.hStdInput,si.hStdOutput)
+            old=[os.get_handle_inheritable(h) for h in handles]
+            try:
+                for h in handles:os.set_handle_inheritable(h,True)
+                self.process,thread,self.pid,_=wp.CreateProcess(None,subprocess.list2cmdline(cmd),None,None,True,
+                    subprocess.CREATE_NO_WINDOW,env,str(cwd),si)
+            finally:
+                for h,enabled in zip(handles,old):os.set_handle_inheritable(h,enabled)
+
+    def poll(self):
+        import win32process as wp,win32event
+        return wp.GetExitCodeProcess(self.process) if win32event.WaitForSingleObject(self.process,0)==0 else None
+
+    def wait(self,timeout):
+        import win32event
+        if win32event.WaitForSingleObject(self.process,int(timeout*1000))!=0:
+            raise subprocess.TimeoutExpired("CoTick test client",timeout)
+        return self.poll()
+
+
 def smoke(a):
-    check(getattr(a,"isolated_guest",False),
-          "已阻止后台打开 MC。独立桌面仍可能限制鼠标。工作机请用 prepare，等用户接手后再 take。smoke 仅供单独的虚拟机或专用测试机")
     import plain
     require_windows()
     import win32service as ws,win32process as wp,win32event
@@ -39,19 +70,31 @@ def smoke(a):
     s=plain.prepare(a,private=True)
     check(not plan or plan["minecraft"]==s.meta["minecraft"],"重演需要相同游戏版本")
     bindings=plain_replay.prepare_bindings(s,plan)
-    s.save(desktop=name,replay=plan,replayBindings=bindings,isolated_guest=True)
+    s.save(desktop=name,replay=plan,replayBindings=bindings)
     si=wp.STARTUPINFO()
     si.lpDesktop=name
     cmd=subprocess.list2cmdline([sys.executable,"-B","-X","utf8",str(Path(__file__).resolve()),str(s.root),name,str(a.walk)])
+    audit=window_guard.DesktopAudit()
+    audit.sample()
     try:
         proc,thread,_,_=wp.CreateProcess(None,cmd,None,None,False,subprocess.CREATE_NO_WINDOW,None,str(s.root),si)
     except Exception:raise ValueError("独立桌面未启动，不会退回当前桌面") from None
-    check(win32event.WaitForSingleObject(proc,320000)==0,"测试超时，请检查本局状态。未强制退出客户端")
+    deadline=time.monotonic()+320
+    while True:
+        signal=win32event.WaitForSingleObject(proc,15)
+        audit.sample()
+        if signal==0:break
+        check(signal==258 and time.monotonic()<deadline,"测试超时，请检查本局状态。未强制退出客户端")
     code=wp.GetExitCodeProcess(proc)
     path=clean(s.root/"smoke.json")
     check(path.is_file(),f"测试进程结束，未收到报告。退出码 {code}")
     value=jsonfile(path)
+    value["quiet"]=quiet.status(s.game,s.observer().get("totals"))
     value["report"]=plain.report(s.refresh(),a.html,a.csv)
+    value["mouse"]={**window_guard.evidence(s.game),"desktop":audit.report(),
+                    "binding":s.meta.get("mouse_binding",{}).get("lwjgl")}
+    value["verified"] &= bool(value["quiet"]["verified"] and value["mouse"]["loaded"] and value["mouse"]["desktop"]["clear"]
+                              and not value["report"]["totals"].get("private-cursor-abort"))
     if a.trace:
         rows=value["report"].get("trace",{})
         value["verified"] &= bool(rows.get("player"))
@@ -110,7 +153,7 @@ def wait_for(s,signals,timeout):
 
 def worker(s,name,walk):
     import win32con as k
-    check(s.private and s.meta.get("isolated_guest") is True and s.meta["desktop"]==name and 0<=walk<=8,"会话不匹配")
+    check(s.private and s.meta["desktop"]==name and 0<=walk<=8,"会话不匹配")
     assert_desktop(name)
     out={"verified":False,"minecraft":s.meta["minecraft"],"privateDesktop":True,"joined":False,
          "coTickProbe":bool(s.meta.get("probe")),"loaded_mods":s.meta["loaded_mods"],"walkRequested_s":walk}

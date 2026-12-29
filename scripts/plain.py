@@ -34,15 +34,19 @@ def cli():
     add("list","列出本机完整的候选原版资源",False)
     add("cursor","只读检查当前桌面光标活动范围。不打开 MC，不改变系统状态",False)
     for op,help in (("doctor","离线核验 Java 和原版文件"),("prepare","仅准备独立实例，等用户明确接手后才开窗口"),
-                    ("smoke","仅适用于独立测试机或虚拟机，默认拒绝后台开游戏")):
+                    ("background","隐藏启动，后台持续观察。可用 take 接手原进程，back 交还后重新隐藏"),
+                    ("smoke","后台独立测试，隔离鼠标、截图、录制性能并保存退出")):
         p=add(op,help,op!="doctor")
         p.add_argument("--instance",type=Path,help="已安装的本机版本目录")
         p.add_argument("--jdk",type=Path,help="Java 根目录")
         if op=="doctor":continue
         scene=p.add_mutually_exclusive_group()
         scene.add_argument("--world",type=Path,help="只复制已关闭且同 DataVersion 的原版世界")
-        if op=="prepare":
+        if op in ("prepare","background"):
             scene.add_argument("--menu",action="store_true")
+        if op=="background":
+            p.add_argument("--idle",type=int,default=900,help="后台最长运行秒数，接手后停止计时，交还后重新计时")
+        if op=="prepare":
             p.add_argument("--no-cursor-guard",action="store_true",help="失焦后即使检测到持续鼠标限制，也只警告，不自动最小化独立测试端")
         p.add_argument("--size",type=int,nargs=2,default=(1280,720))
         p.add_argument("--fps",type=int,default=60)
@@ -52,7 +56,7 @@ def cli():
         p.add_argument("--pack",type=Path,action="append",default=[],help="可选，指定本地 FlyMe 载具包")
         p.add_argument("--flyme-dev",action="store_true",help="仅在有 FlyMe 的实验端开启开发载具指令")
         if op=="smoke":
-            p.add_argument("--isolated-guest",action="store_true",help="确认本次在单独的虚拟机或专用测试机上运行。用户工作桌面禁用")
+            p.add_argument("--isolated-guest",action="store_true",help=argparse.SUPPRESS)
             action=p.add_mutually_exclusive_group()
             action.add_argument("--walk",type=float,default=0,help="只在隔离测试桌面内按 W 约定秒数（0–8），默认静止")
             action.add_argument("--replay",type=Path,help="只在新建隔离桌面内近似重放一段已记录的移动意图，需 --trace")
@@ -64,7 +68,7 @@ def cli():
     p.add_argument("--pid",type=int)
     add("status","查看游戏、窗口焦点、光标范围及采样器状态")
     add("take","用户明确要求后启动或恢复当前窗口，只请求一次焦点")
-    p=add("back","明确交还后回到只读观察。独立测试端最小化，普通客户端原样保留")
+    p=add("back","明确交还后回到只读观察。常驻局重新隐藏，普通客户端原样保留")
     p.add_argument("--released",action="store_true",required=True)
     add("monitor","重连已离线的后台监测器")
     p=add("mark","在当前时刻打标，不给游戏发送输入")
@@ -89,9 +93,15 @@ def cli():
 def prepare(a,private=False):
     root=clean(a.run)
     check(not root.exists() and ROOT not in root.parents,"请在工具目录外指定一个全新路径")
+    background=getattr(a,"op",None)=="background"
+    if background:
+        check(not private and 60<=a.idle<=86400,"后台运行时间限 60–86400 秒")
     meta=launch.prepare(root/"game",a.instance,a.jdk,a.world,getattr(a,"menu",False),a.size,a.fps,
-                        a.trace,a.seat,a.mod,a.pack,a.flyme_dev,getattr(a,"local_probe",None))
+                        a.trace,a.seat,a.mod,a.pack,a.flyme_dev,getattr(a,"local_probe",None),background,
+                        defer=not private and not background and not getattr(a,"no_cursor_guard",False))
     meta["cursor_guard"]=not getattr(a,"no_cursor_guard",False)
+    if background:
+        meta.update(background=True,idle=a.idle)
     return init(root,meta,private=private)
 
 
@@ -175,6 +185,19 @@ def run(a):
         import plain_smoke
         return plain_smoke.smoke(a)
     if a.op=="prepare":return prepare(a).status()
+    if a.op=="background":
+        s=prepare(a)
+        s.launch()
+        s.refresh()
+        result=s.status()
+        import window_guard
+        result["mouse"]=window_guard.evidence(s.game,"live")
+        result["verified"]=bool(result["mouse"]["loaded"] and result["alive"] and result["observer"]["online"]
+                                and result["quiet"]["options"] and result["quiet"]["openal"]!="other"
+                                and not result["os"]["visible"] and result["os"]["matched"] and not result["cursorWarning"])
+        if not result["verified"] and s.live() and s.refresh().meta["phase"]=="OBSERVE":
+            result["cleanup"]=s.stop()
+        return result
     if a.op=="attach":
         game=clean(a.game)
         check(a.pid is None or a.pid>0,"PID 无效")

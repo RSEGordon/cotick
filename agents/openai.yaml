@@ -1,4 +1,4 @@
 interface:
   display_name: "同刻 CoTick"
   short_description: "协作排查 MC 卡顿、锁鼠标和输入异常，按需在本地编译最小探针"
-  default_prompt: "用 $cotick 看看我的 MC 问题。先查现有证据，不要自动开游戏。我说“我来”时把指定的 MC 交给我，你在后台看数据。"
+  default_prompt: "用 $cotick 看看我的 MC 问题。先看现有证据，需要复现就静音后台运行。我说“我来”时把指定的 MC 交给我，你在后台看数据。"

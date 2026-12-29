@@ -258,20 +258,16 @@ def build(args):
     return {**inspect_mod(out),"cached":result["cached"]}
 
 
-def check_launch(args):
-    check(getattr(args,"take",False) or getattr(args,"isolated_guest",False),
-          "工作机默认禁止后台启动 MC。等用户明确接手后用 --take，后台实验仅限单独的虚拟机或专用测试机")
-
-
 def prepare(args, dry=False):
     if not dry:
-        check_launch(args)
+        import preference
+        preference.require_full()
     info, cp = layout(args)
     jars, mods = validate_mods(args,info,cp,dry)
     info["mods"] = mods
     info["flyme_dev"] = bool(args.flyme_dev)
     info["hotkeys"] = not args.no_hotkeys
-    info.update(product=PRODUCT,tool_id=MOD_ID,scripts_version="4.0.0",on_return=args.on_return,hud=not args.no_hud,
+    info.update(product=PRODUCT,tool_id=MOD_ID,scripts_version="4.1.0",quiet=True,on_return=args.on_return,hud=not args.no_hud,
                 captures=not args.no_captures,gamepad=args.gamepad,monitor=True,gap_ms=args.gap_ms,
                 replay_binds=args.replay_bind,java_version=Path(info["java"]).name,
                 host={"os":platform.system(),"release":platform.release(),"arch":platform.machine(),"logical_cpu":os.cpu_count()})
@@ -330,10 +326,9 @@ def prepare(args, dry=False):
     (game/MARKER).write_text(token+"\n", encoding="ascii")
     (game/"offline.hosts").write_text("127.0.0.1 localhost\n", encoding="ascii")
     w, h = args.size
-    (game/"options.txt").write_text(f"""version:4903
+    import quiet
+    quiet.write(game,f"""version:4903
 fullscreen:false
-onboardAccessibility:false
-tutorialStep:none
 skipMultiplayerWarning:true
 lang:zh_cn
 pauseOnLostFocus:false
@@ -341,20 +336,16 @@ renderDistance:5
 simulationDistance:5
 maxFps:{args.fps}
 enableVsync:false
-soundCategory_master:0.0
 guiScale:2
 overrideWidth:{w}
 overrideHeight:{h}
-""", encoding="utf-8")
+""".splitlines())
     info["options_sha256"]=sha(game/"options.txt")
     if getattr(args,"expected_inputs",None):
         for k,v in args.expected_inputs.items():
             actual = [item for item in mods if item["id"] not in PROBE_IDS] if k=="mods" else info.get(k)
             check(actual==v,f"重建时环境有变动 {k}，未启动")
-    env = {k:v for k,v in os.environ.items() if k.upper() in {
-        "WINDIR","SYSTEMROOT","SYSTEMDRIVE","COMSPEC","PATH","PATHEXT","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS"}}
-    env.update(ALSOFT_DRIVERS="null", TEMP=str(game/"temp"), TMP=str(game/"temp"),
-               APPDATA=str(game/"home"), LOCALAPPDATA=str(game/"home"), USERPROFILE=str(game/"home"))
+    env=quiet.environment(game)
     cmd = [str(Path(info["java"])/"bin/java.exe"), "-Xms384m","-Xmx3072m","-XX:ActiveProcessorCount=4",
            "-Dstdout.encoding=UTF-8","-Dstderr.encoding=UTF-8","-Djava.awt.headless=true",
            "-Djava.net.useSystemProxies=false",f"-Djdk.net.hosts.file={game / 'offline.hosts'}",

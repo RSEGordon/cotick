@@ -325,7 +325,7 @@ def reconstruction(s,tape,a):
         no_hotkeys=not m["hotkeys"],gamepad=None,no_hud=not m.get("hud",True),no_captures=True,
         idle=m["idle"],size=m["size"],fps=m["fps"],on_return="hold",gap_ms=m.get("gap_ms",200),
         replay_bind=sorted(set(m.get("replay_binds",[]))|set(a.replay_bind)),retest=True,
-        isolated_guest=getattr(a,"isolated_guest",False),expected_world=m.get("world_hash"),expected_inputs=expect)
+        expected_world=m.get("world_hash"),expected_inputs=expect)
 
 
 def setup_scene(target,tape,timeout):

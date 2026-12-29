@@ -108,8 +108,10 @@ class AgentTest(unittest.TestCase):
     def test_do_not_blind_retry_or_mix_sessions(self):
         preference.save("full")
         with patch.object(agent,"call") as run:
-            for op in ("smoke","start","retest","delete","--invalid"):
+            for op in ("start","retest","delete","--invalid"):
                 self.assertEqual(agent.main([op])["state"],"STOP")
+            for op in ("background","smoke"):
+                self.assertEqual(agent.main([op])["state"],"ASK")
             (self.run_dir/".cotick").touch()
             (self.run_dir/"session.json").touch()
             self.assertEqual(agent.main(["take",str(self.run_dir),"--user-requested"])["state"],"STOP")
@@ -133,23 +135,27 @@ class AgentTest(unittest.TestCase):
         with patch("samples.read",return_value={"verified":False,"missing":["server"]}):
             self.assertEqual(agent.main(["samples",str(self.root)])["state"],"STOP")
 
-    def test_launch_barriers_precede_game_creation(self):
-        preference.save("full")
-        with patch.object(plain_smoke,"require_windows") as native,patch.object(plain,"prepare") as prepare, \
-             patch.object(probe,"build") as build,patch.object(runtime,"layout") as layout, \
-             patch.object(plain_launch,"layout") as plain_layout,patch.object(agent.subprocess,"Popen") as start:
-            cases=[
-                lambda:plain_smoke.smoke(SimpleNamespace()),
-                lambda:probe.experiment(SimpleNamespace(op="smoke",isolated_guest=False)),
-                lambda:runtime.prepare(SimpleNamespace()),
-                lambda:plain_launch.start({"phase":"READY","mode":"private"}),
-                lambda:cotick.run(SimpleNamespace(op="retest")),
-                lambda:cotick.run(SimpleNamespace(op="start")),
-            ]
-            for case in cases:
-                with self.assertRaises(ValueError):case()
-            for m in (native,prepare,build,layout,plain_layout,start):
-                m.assert_not_called()
+    def test_guards_precede_unattended_game_creation(self):
+        with patch.object(plain_launch,"layout") as layout,patch.object(agent.subprocess,"Popen") as start:
+            for meta in (dict(mode="private"),dict(mode="plain",background=True,cursor_guard=False),
+                         dict(mode="private",background=True,cursor_guard=True)):
+                with self.assertRaises(ValueError):plain_launch.start(dict(phase="READY",**meta))
+            layout.assert_not_called()
+            start.assert_not_called()
+
+    def test_silent_background_and_smoke_need_no_guest_flag(self):
+        preference.save("plain")
+        with patch.object(agent,"call",side_effect=lambda *args:{"state":"DONE","result":{}}) as run:
+            for op,flag,value in (("background","--idle","120"),("smoke","--walk","1.5")):
+                out=agent.main([op,str(self.root),"--trace",flag,value])
+                self.assertEqual(out["state"],"DONE")
+                run.assert_called_with("plain",op,Path(out["run"]),"--instance",self.root,"--trace",flag,value)
+            for bad in (["background","--walk","1"],["smoke","--idle","61"],["smoke","--menu"],
+                        ["background","--idle","1"],["smoke","--walk","9"]):
+                self.assertEqual(agent.main([bad[0],str(self.root),*bad[1:]])["state"],"STOP")
+            self.assertEqual(run.call_count,2)
+            agent.main(["stop",str(self.run_dir)])
+            run.assert_called_with("plain","stop",self.run_dir)
 
     def test_never_start_prepared_probe_in_plain_mode(self):
         preference.save("plain")

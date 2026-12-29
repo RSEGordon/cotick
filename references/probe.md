@@ -42,16 +42,19 @@ python -B -X utf8 scripts/agent.py init "$instance" --target "$mod" --hook "pitc
 
 默认只记录调用时长。`--value pitch` 额外读取同一标签的基本数值或布尔返回值，不采集对象、聊天和账号数据。JVM 的 `Z` 是布尔，`F` 是浮点，`V` 无返回值。没有返回值时去掉 `--value`。同时看多个方法可重复 `--hook`，每个标签唯一。同一个工程只绑定一个待测 Mod，测试依赖另传。
 
-## 准备并交给用户
+## 后台实测与用户接手
 
-`$project` 是刚才返回的工程路径，`$run` 是 Skill 与原游戏目录外的新路径。只运行准备命令。它会校验缓存、复制到专用测试实例并返回 `phase=READY`、`alive=false`。已通过 `--target` 声明的 JAR 自动加入，不再用 `--mod` 重复传入。依赖可逐项加 `--mod "$dep"`。
+`$project` 是刚才返回的工程路径，`$run` 是 Skill 与原游戏目录外的新路径。按意图选择一种启动方式，每次使用新的记录目录。三种方式都会校验缓存并只把探针放进本局。已通过 `--target` 声明的 JAR 自动加入，不再用 `--mod` 重复传入。依赖可逐项加 `--mod "$dep"`。
 
 ```powershell
 $run = Join-Path $env:TEMP ("cotick-run-" + [guid]::NewGuid().ToString("N"))
-python -B -X utf8 scripts/cotick.py probe prepare "$project" "$run"
+python -B -X utf8 scripts/cotick.py probe background "$project" "$run"
+python -B -X utf8 scripts/agent.py status "$run"
 ```
 
-工作机不自动开游戏。用户明确要求接手才用 `agent.py take "$run" --user-requested`。用户操作期间只读 `agent.py watch "$run"` 与 `agent.py samples "$run"`。要看最近 5 秒可用 `cotick.py probe read "$run" --seconds 5`。交还要等用户明确说出，再 `agent.py back "$run" --released`。不要把 JAR 复制进日常 mods。
+常驻局确认 `quiet.verified` 和 `observer.totals.joined`。只想做一轮自动测试可改用 `probe smoke "$project" "$run" --trace --walk 1`，它会保存退出并检查所选探针。仅准备则用 `probe prepare "$project" "$run"`，这时 `phase=READY`、`alive=false`。常驻局和待启动局可以直接交接。
+
+用户明确要求接手才用 `agent.py take "$run" --user-requested`。用户操作期间只读 `agent.py watch "$run"` 与 `agent.py samples "$run"`。要看最近 5 秒可用 `cotick.py probe read "$run" --seconds 5`。交还要等用户明确说出，再 `agent.py back "$run" --released`。不要把 JAR 复制进日常 mods。
 
 ## 怎样判断结果
 

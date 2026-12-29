@@ -2,7 +2,7 @@
 
 ## 何时使用
 
-只在明确需要同进程交接、旧协议回归、手柄轴或输入带时使用。其他问题先用脚本或[按需探针](probe.md)。旧记录仍能只读分析。兼容桥与 `cotick_local` 不能一起加载。
+普通同局交接用 `plain background` 即可。需要冻结现场、旧协议回归、手柄轴或输入带时再用兼容桥。其他问题先用脚本或[按需探针](probe.md)。旧记录仍能只读分析。兼容桥与 `cotick_local` 不能一起加载。
 
 兼容桥没有随包 JAR。旧版用户若需要离线保留兼容桥，可以在升级前把 3.1.1 的 `bridge` 目录复制到 Skill 外。升级后任选一种方法准备源码。第一种从本机导入，第二种只按固定提交取回 19 个源码和资源文件，各文件按 SHA-256 校验。只有明确需要该功能时才使用，不属于例行更新。
 
@@ -10,7 +10,7 @@
 python -B -X utf8 scripts/cotick.py probe legacy --source "$oldBridge"
 ```
 
-没有旧目录时，可在允许联网的完整版执行 `python -B -X utf8 scripts/cotick.py probe legacy --fetch`。只缓存源码，不启动客户端。`build --instance "$instance" --out "$newJar"` 可以用 JDK 25 离线复编。`start` 复用校验过的本机构建，工作机只有明确接手时才用 `--take`。不要把兼容桥放进日常 mods。
+没有旧目录时，可在允许联网的完整版执行 `python -B -X utf8 scripts/cotick.py probe legacy --fetch`。只缓存源码，不启动客户端。`build --instance "$instance" --out "$newJar"` 可以用 JDK 25 离线复编。`start` 复用校验过的本机构建，默认隐藏，只有用户明确接手时才用 `--take`。不要把兼容桥放进日常 mods。
 
 缓存按历史提交固定，仅用于兼容。定制逻辑用新工程，避免手改兼容缓存。读取历史记录无需重命名目录或更改文件。对照报告会列出探针 ID 和哈希的变化。
 

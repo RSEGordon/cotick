@@ -4,6 +4,7 @@ import argparse
 import io
 import json
 from pathlib import Path
+import posixpath
 import re
 import sys
 import zipfile
@@ -36,6 +37,14 @@ def package(m):
             blob = u.encode(m) if k==u.INDEX else (ROOT/k).read_bytes()
             if k!=u.INDEX and u.digest(blob)!=m["files"][k]:
                 raise ValueError("File changed during packaging")
+            if k.endswith(".md"):
+                for link in re.findall(r"\]\(([^)]+)\)",blob.decode("utf-8")):
+                    target=link.split("#",1)[0]
+                    if not target or target.startswith("https://"):
+                        continue
+                    dest=posixpath.normpath(posixpath.join(posixpath.dirname(k),target))
+                    if dest not in m["files"] and dest!=u.INDEX:
+                        raise ValueError(f"Missing packaged link in {k}: {link}")
             item = zipfile.ZipInfo("cotick/"+k)
             item.create_system = 3
             item.external_attr = 0o100644 << 16

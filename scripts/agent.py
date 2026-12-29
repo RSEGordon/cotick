@@ -18,14 +18,16 @@ CLI = HERE.with_name("cotick.py")
 ACTIONS = {
     "cursor":"检查鼠标限制", "list":"找本机 MC 版本", "log":"看日志文件", "profile":"分析 F3+L ZIP",
     "attach":"只读观察已打开的游戏目录", "prepare":"从版本目录准备新局，不启动",
+    "background":"静音隐藏运行，保留同一局供用户接手", "smoke":"静音跑完一次后台测试，保存退出",
+    "stop":"结束自己的测试，接入普通游戏时只停止观察",
     "status":"查本局状态", "watch":"看本局最近数据", "take":"用户明确接手", "back":"用户明确交还",
     "report":"回看记录", "inspect":"找待测 Mod 的方法", "init":"只生成选定信号的工程",
     "build":"本地编译工程", "samples":"查本局探针结果",
 }
-LIVE = {"status","watch","take","back","report","samples"}
+LIVE = {"status","watch","take","back","report","samples","stop"}
 FULL = {"inspect","init","build"}
 ASK_PATH = {"log":"latest.log 文件","profile":"F3+L 的 ZIP 文件","attach":"正在运行的 gameDir",
-            "prepare":"plain list 返回的版本目录","inspect":"待测 Mod 的 JAR 文件",
+            **dict.fromkeys(("prepare","background","smoke"),"list 返回的版本目录"),"inspect":"待测 Mod 的 JAR 文件",
             "init":"已安装的 Fabric 版本目录","build":"刚才 init 返回的工程目录"}
 
 
@@ -66,7 +68,7 @@ def start(a):
     if status=="updated":
         return {"state":"RELOAD","mode":mode,"version":result["version"],"next":"重读 SKILL.md 后直接选动作。不要再查更新"}
     ready = {"state":"READY","mode":mode,"update":reason or status,
-             "next":"根据问题选一个动作。优先看现有证据，不开游戏","actions":[k for k in ACTIONS if k not in FULL|{"samples"}]}
+             "next":"只读问题看现有证据。需要复现可静音后台运行，用户明确接手才显示窗口","actions":[k for k in ACTIONS if k not in FULL|{"samples"}]}
     if mode=="full":
         if CLI.with_name("probe.py").exists():
             ready["onlyIfMissing"] = ["inspect","init","build","samples"]
@@ -77,12 +79,15 @@ def start(a):
 
 def call(*argv):
     run = subprocess.run([sys.executable,"-B","-X","utf8",CLI,*map(str,argv)],capture_output=True,
-                         encoding="utf8",errors="replace",timeout=180)
+                         encoding="utf8",errors="replace",timeout=390 if argv[:2]==("plain","smoke") else 180)
     try:
         rows = [json.loads(line) for line in run.stdout.splitlines() if line]
         result = rows[-1]
     except (ValueError,IndexError):
         return stop("无法读取结果。检查 Python 3.11+、Skill 文件完整性和参数")
+    if argv[:2]==("plain","smoke"):
+        player=result.pop("report",{}).get("trace",{}).get("player",{})
+        if player:result["net_blocks"]=player.get("net_blocks")
     if run.returncode or "error" in result or result.get("verified") is False:
         return {**stop(result.get("error") or result.get("hint") or "验证未通过"),"result":result}
     if argv[:1]==("plain",) and result.get("mode") in ("plain","private","attached"):
@@ -133,6 +138,7 @@ def guide(a):
         if result.get("state")=="DONE" and op=="cursor":
             result["next"] = ("当前采样覆盖整个桌面。不能据此排除过去发生过锁鼠标" if
                 result["result"]["cursorScope"]=="desktop" else "报告限制区域。系统未提供所有者，不改全局光标")
+            if a.path:result["next"]+="。cursor 不使用路径，核对本局请另用 status 加记录目录"
         return result
     if op not in ACTIONS:
         return stop("未知动作。只用 SKILL.md 中的一项，不自行拼接命令")
@@ -143,21 +149,33 @@ def guide(a):
         return call("plain","profile",path)
     if op=="log":
         return recent_log(path)
-    if op in ("attach","prepare"):
+    if op in ("attach","prepare","background","smoke"):
         root = fresh("runs")
         args = ["plain",op,root,"--game" if op=="attach" else "--instance",path]
         if a.menu:
-            if op!="prepare" or a.trace:
-                return stop("--menu 只能单独用于 prepare，不能同时启用 --trace")
+            if op not in ("prepare","background") or a.trace:
+                return stop("--menu 只能单独用于 prepare 或 background，不能同时启用 --trace")
             args.append("--menu")
         if a.trace:
-            if op!="prepare":
+            if op=="attach":
                 return stop("已有客户端不能装入轨迹数据包")
             args.append("--trace")
+        if a.walk is not None:
+            if op!="smoke" or not 0<=a.walk<=8:
+                return stop("--walk 仅用于 smoke，指定 0–8 秒")
+            args.extend(["--walk",str(a.walk)])
+        if a.idle is not None:
+            if op!="background" or not 60<=a.idle<=86400:
+                return stop("--idle 仅用于 background，指定 60–86400 秒")
+            args.extend(["--idle",str(a.idle)])
         out = call(*args)
+        if out["state"]=="DONE" or (root/"plain.json").is_file():
+            out.update(run=str(root),check=command("status",root))
         if out["state"]=="DONE":
-            out.update(run=str(root),next="记录 run。已接入可 watch。准备完成就等用户明确接手，不自行 take",
-                       check=command("status",root))
+            out["next"]={"prepare":"已准备。等用户明确接手才 take",
+                         "attach":"已接入。只读 watch，不改普通客户端",
+                         "background":"已隐藏启动。用 status 核对 observer.totals.joined 和 quiet，再 watch。明确接手才 take，完成后 stop",
+                         "smoke":"已结束。用 report 回看。若要随时交接，下次用 background"}[op]
         return out
     if op=="inspect":
         out = call("probe","inspect","--target",path,"--find",a.find,*(["--class",a.owner] if a.owner else []))
@@ -187,7 +205,7 @@ def guide(a):
     if op=="build":
         out = call("probe","build",path)
         if out["state"]=="DONE":
-            out["next"] = "只验证了编译。需要实测时按 references/probe.md 准备独立副本，等用户接手。禁止复制进日常 mods"
+            out["next"] = "只验证了编译。按 references/probe.md 用 probe background 或 probe smoke 实测。禁止复制进日常 mods"
         return out
     if op in LIVE:
         if op=="samples":
@@ -229,6 +247,8 @@ def main(argv=None):
     p.add_argument("--released",action="store_true")
     p.add_argument("--trace",action="store_true")
     p.add_argument("--menu",action="store_true")
+    p.add_argument("--walk",type=float)
+    p.add_argument("--idle",type=int)
     p.add_argument("--signals",default="")
     p.add_argument("--target",type=Path)
     p.add_argument("--hook",action="append",default=[])

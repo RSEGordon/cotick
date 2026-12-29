@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "mode": "plain",
-  "version": "4.0.0",
-  "revision": 6,
-  "size": 129070,
-  "sha256": "746433907d81a82a542084a44f20a3809a7cde3788880a4be14a6acfd5e03ae8",
-  "manifest_sha256": "358fed472488f7be568a0da0a783fcdd0e1a2becc79490857dca0acffc272644"
+  "version": "4.1.0",
+  "revision": 8,
+  "size": 142682,
+  "sha256": "1607b076c9a2003168f8b662ad6047b59e099aa1263b5d745c3e4b0222b4cc57",
+  "manifest_sha256": "11331d54d95426123a618e8764d0dc27c5bad41aeb4e3a5a175cea5d88f11d17"
 }

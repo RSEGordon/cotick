@@ -19,6 +19,7 @@ from control import now_ms
 from plain_session import Plain,append,put
 from runtime import clean,check
 import winlocal
+import quiet
 
 
 class Counters(c.Structure):
@@ -143,6 +144,9 @@ class CursorGuard:
 
 
 def run(s):
+    if s.private:
+        import plain_smoke
+        plain_smoke.assert_desktop(s.meta["desktop"])
     pid=s.meta["pid"]
     worker={"pid":os.getpid(),"created":winlocal.process_stamp(os.getpid())}
     running=winlocal.live(s.meta)
@@ -177,12 +181,20 @@ def run(s):
         alive=s.live()
         if not alive:final="game-exit"
         elif s.meta["phase"]=="CLOSED":final="monitor-stop"
-        elif start-t0>8*3600:final="monitor-limit"
+        elif start-t0>8*3600 and not s.meta.get("background"):final="monitor-limit"
         ui=s.window()
         if alive and not ui["matched"] and not s.meta.get("hwnd"):
             import plain_launch
-            windows=plain_launch.handles(pid)
+            windows=plain_launch.handles(pid,bool(s.meta.get("background")))
             if len(windows)==1:ui=winlocal.window(pid,windows[0])
+        if (alive and s.meta.get("background") and not s.attached and not s.private and s.meta["phase"]=="OBSERVE"
+                and s.meta.get("background_since") and now_ms()-s.meta["background_since"]>=1000*s.meta["idle"]
+                and not count["background-timeout"] and s.meta.get("hwnd") and ui["matched"] and not ui["visible"]):
+            h,current=s.refresh().ensure_target()
+            if s.meta["phase"]=="OBSERVE" and not current["visible"]:
+                post=winlocal.ui.PostMessageW
+                post.argtypes=(wt.HWND,wt.UINT,wt.WPARAM,wt.LPARAM)
+                if post(h,0x10,0,0):event("background-timeout")
         flag=cursor_warning(ui,s.private)
         view=(ui["foreground"],ui["minimized"],flag)
         if prev and alive:
@@ -199,6 +211,9 @@ def run(s):
         batch=[]
         stamp=now_ms()
         for b in lines:
+            if s.meta.get("quiet") and not s.attached:
+                backend=quiet.device(b)
+                if backend:counts["audio-"+backend]+=1
             line=b[:8192].decode("utf8","replace")
             if nonce and " CT-" in line:
                 row=plain_trace.decode(line,nonce,stamp)

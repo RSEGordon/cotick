@@ -24,6 +24,29 @@ if os.name == "nt":
     ui.GetClientRect.argtypes=(wt.HWND,c.POINTER(wt.RECT))
     ui.ClientToScreen.argtypes=(wt.HWND,c.POINTER(wt.POINT))
     ui.GetSystemMetrics.argtypes=(c.c_int,)
+    ui.OpenInputDesktop.argtypes=(wt.DWORD,wt.BOOL,wt.DWORD)
+    ui.OpenInputDesktop.restype=wt.HANDLE
+    ui.GetThreadDesktop.argtypes=(wt.DWORD,)
+    ui.GetThreadDesktop.restype=wt.HANDLE
+    ui.CloseDesktop.argtypes=(wt.HANDLE,)
+    ui.GetUserObjectInformationW.argtypes=(wt.HANDLE,c.c_int,c.c_void_p,wt.DWORD,c.POINTER(wt.DWORD))
+
+
+def on_input_desktop(hwnd):
+    """Never authorize capture on a private desktop, even if its own focus APIs say active."""
+    def name(h):
+        data=c.create_unicode_buffer(512)
+        n=wt.DWORD()
+        return data.value if h and ui.GetUserObjectInformationW(h,2,data,c.sizeof(data),c.byref(n)) else None
+    active=ui.OpenInputDesktop(0,False,1)
+    if not active:return False
+    try:
+        desktop=name(active)
+        owner=ui.GetWindowThreadProcessId(hwnd,None)
+        return bool(desktop and owner and name(ui.GetThreadDesktop(owner))==desktop and
+                    name(ui.GetThreadDesktop(kernel.GetCurrentThreadId()))==desktop)
+    finally:
+        ui.CloseDesktop(active)
 
 
 def process_info(pid):

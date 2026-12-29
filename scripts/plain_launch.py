@@ -171,8 +171,12 @@ def flat_world(path,meta):
     save(path/'level.dat',{"Data":level})
 
 
-def prepare(game,instance,jdk=None,world=None,menu=False,size=(1280,720),fps=60,trace=False,seat=None,mods=(),packs=(),flyme_dev=False,probe=None):
+def prepare(game,instance,jdk=None,world=None,menu=False,size=(1280,720),fps=60,trace=False,seat=None,mods=(),packs=(),flyme_dev=False,probe=None,background=False,defer=False):
     meta,_=layout(instance,jdk,True,bool(mods or probe))
+    if defer and meta["flat"] and (Path(meta["java"])/"bin/javac.exe").is_file():
+        # A deferred take uses the same guard after back and Alt+Tab.
+        background=True
+        meta.update(background=True,idle=900,deferred=True)
     check(not (trace or seat) or not (menu or world),"轨迹数据包只能在新建隔离超平坦世界启用")
     check(not seat or trace,"自动就座需要同时启用 --trace")
     jars=[clean(p) for p in mods]
@@ -225,19 +229,27 @@ def prepare(game,instance,jdk=None,world=None,menu=False,size=(1280,720),fps=60,
     if world:runtime.copy_world(world,game/'saves/Lab',meta['data_version'])
     elif not menu:flat_world(game/'saves/Lab',meta)
     w,h=size
-    options=[f"version:{meta['data_version']}","fullscreen:false","onboardAccessibility:false","tutorialStep:none",
+    options=[f"version:{meta['data_version']}","fullscreen:false",
              "skipMultiplayerWarning:true","lang:zh_cn","pauseOnLostFocus:true",'graphicsPreset:"custom"',"renderDistance:5","simulationDistance:5",
-             f"maxFps:{fps}","enableVsync:false","soundCategory_master:0.0","guiScale:2",f"overrideWidth:{w}",f"overrideHeight:{h}"]
+             f"maxFps:{fps}","enableVsync:false","guiScale:2",f"overrideWidth:{w}",f"overrideHeight:{h}"]
+    if background:options[options.index("pauseOnLostFocus:true")]="pauseOnLostFocus:false"
     if trace:options.append("chatVisibility:2")
-    (game/'options.txt').write_text("\n".join(options)+"\n",encoding='utf8')
+    import quiet
+    quiet.write(game,options)
     (game/'offline.hosts').write_text("127.0.0.1 localhost\n",encoding='ascii')
-    meta.update(size=list(size),fps=fps,game=str(game),options_hash=runtime.sha(game/"options.txt"))
+    meta.update(quiet=True,size=list(size),fps=fps,game=str(game),options_hash=runtime.sha(game/"options.txt"))
     return meta
 
 
 def start(meta):
-    check(meta.get("phase")=="READY" and (meta.get("mode")=="plain" or
-          meta.get("mode")=="private" and meta.get("isolated_guest") is True),"未获本次启动授权，已阻止后台开游戏")
+    check(meta.get("phase")=="READY" and meta.get("mode") in ("plain","private"),"请选择已准备的本局实例")
+    private=meta["mode"]=="private"
+    background=bool(meta.get("background"))
+    check(not background or (not private and meta.get("cursor_guard")),"常驻局需要独立的窗口保护")
+    if private:
+        check(meta.get("desktop") and meta.get("cursor_guard"),"后台测试要求独立桌面和鼠标保护")
+        import plain_smoke
+        plain_smoke.assert_desktop(meta["desktop"])
     game=clean(meta["game"])
     if meta.get("probe") or "cotick_local" in meta["loaded_mods"]:
         import preference
@@ -249,10 +261,12 @@ def start(meta):
     for directory,items in ((game/"mods",meta["inputs"]),(game/"config/flymetothemcoo/packs",meta["packs"])):
         check(not directory.exists() if not items else
               {p.name:runtime.sha(clean(p)) for p in directory.iterdir()}=={r["file"]:r["sha256"] for r in items},"额外文件或依赖发生变化")
-    env={k:v for k,v in os.environ.items() if k.upper() in {
-        "WINDIR","SYSTEMROOT","SYSTEMDRIVE","COMSPEC","PATH","PATHEXT","PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS"}}
-    env.update(ALSOFT_DRIVERS="null", TEMP=str(game/"temp"), TMP=str(game/"temp"),
-               APPDATA=str(game/"home"), LOCALAPPDATA=str(game/"home"), USERPROFILE=str(game/"home"))
+    if private or background:
+        import window_guard
+        cp,meta["mouse_binding"]=window_guard.protected_binding(
+            game,cp,[game/"mods"/r["file"] for r in meta["inputs"]],current["java"] if background else None)
+    import quiet
+    env=quiet.environment(game)
     w,h=meta['size']
     cmd=[str(Path(current["java"])/"bin/java.exe"),"-Xms384m","-Xmx2560m","-XX:ActiveProcessorCount=4",
          "-Dstdout.encoding=UTF-8","-Dstderr.encoding=UTF-8","-Djava.awt.headless=true","-Djava.net.useSystemProxies=false",
@@ -261,25 +275,32 @@ def start(meta):
          "-cp",cp,current["main"],"--username","CoTick","--uuid","bc02d148-450f-474e-a044-29cb1d333b37","--accessToken","0",
          "--version",meta['minecraft'],"--gameDir",str(game),"--assetsDir",current["assets"],"--assetIndex",current["asset_index"],
          "--width",str(w),"--height",str(h),"--disableMultiplayer","--disableChat"]
+    if background:cmd.insert(1,"-Dcotick.window="+meta["session"])
     if meta.get("probe"):cmd.insert(1,"-Dcotick.local="+meta["session"])
     if meta["flyme_dev"]:cmd.insert(1,"-Dflymetothemcoo.devHooks=true")
     if meta['scene']!='menu':cmd+=["--quickPlaySingleplayer","Lab"]
     check(len(subprocess.list2cmdline(cmd))<32760,"Java 类路径过长")
     with (game/"client.log").open("xb") as log:
-        proc=subprocess.Popen(cmd,cwd=game,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,
-                              creationflags=subprocess.CREATE_NO_WINDOW)
+        if private:
+            proc=plain_smoke.PrivateChild(meta["desktop"],cmd,game,env,log)
+        else:
+            proc=subprocess.Popen(cmd,cwd=game,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,
+                                  creationflags=subprocess.CREATE_NO_WINDOW)
     meta.update(pid=proc.pid,created=winlocal.process_stamp(proc.pid))
     check(meta['created'] and proc.poll() is None,"测试端启动失败，请检查 client.log")
     return proc
 
 
-def handles(pid):
+def handles(pid,include_hidden=False):
     result=[]
     @c.WINFUNCTYPE(wt.BOOL,wt.HWND,wt.LPARAM)
     def visit(hwnd,_):
         owner=wt.DWORD()
         winlocal.ui.GetWindowThreadProcessId(hwnd,c.byref(owner))
-        if owner.value==pid and winlocal.window(pid,hwnd)['visible']:result.append(hwnd)
+        if owner.value==pid:
+            cls=c.create_unicode_buffer(80)
+            winlocal.ui.GetClassNameW(hwnd,cls,len(cls))
+            if cls.value=="GLFW30" and (include_hidden or winlocal.window(pid,hwnd)['visible']):result.append(hwnd)
         return True
     winlocal.ui.EnumWindows(visit,0)
     return result

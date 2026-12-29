@@ -59,8 +59,6 @@ def build(project,retry=False):
 
 
 def experiment(a):
-    if a.op=="smoke":
-        check(a.isolated_guest,"已阻止后台开游戏。请用 probe prepare 准备，等用户明确接手后再 plain take")
     plan,out = build(a.project)
     check(not (a.instance or a.jdk),"环境已由 probe init 固定，不要重复指定 --instance 或 --jdk")
     a.instance,a.jdk = Path(plan["instance"]),Path(plan["jdk"])
@@ -100,17 +98,17 @@ def cli():
     i = choices.add_parser("read",help="只读人机协作局或封存局的样本摘要")
     i.add_argument("run",type=Path)
     i.add_argument("--seconds",type=float,help="只看最近 N 秒")
-    i = choices.add_parser("legacy",help="可选，仅为 26.2 同进程交接准备旧版兼容源码")
+    i = choices.add_parser("legacy",help="可选，为 26.2 旧协议回归、冻结现场与逐刻输入准备兼容源码")
     group = i.add_mutually_exclusive_group(required=True)
     group.add_argument("--source",type=Path,help="已保存的 3.1.1 的 bridge 目录")
     group.add_argument("--fetch",action="store_true",help="按固定提交按需获取经校验的兼容源码")
-    for action in ("prepare","smoke"):
+    for action in ("prepare","background","smoke"):
         choices.add_parser(action,help="项目路径 + 记录目录，另支持 plain "+action+" 的实验选项")
     return p
 
 
 def run(argv):
-    if argv[:1] in (["prepare"],["smoke"]) and len(argv)>1 and argv[1] not in ("-h","--help"):
+    if argv[:1] in (["prepare"],["background"],["smoke"]) and len(argv)>1 and argv[1] not in ("-h","--help"):
         preference.require_full()
         a = plain.cli().parse_args([argv[0],*argv[2:]])
         a.project = Path(argv[1])
