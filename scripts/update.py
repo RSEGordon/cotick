@@ -26,7 +26,7 @@ PLAIN_CORE = {"SKILL.md", "agents/openai.yaml", "scripts/agent.py", "scripts/cot
               "scripts/preference.py", "scripts/samples.py", "scripts/runtime.py", "scripts/plain.py", "scripts/plain_launch.py",
               "scripts/plain_session.py", "scripts/plain_monitor.py", "scripts/plain_trace.py",
               "scripts/plain_profile.py", "scripts/plain_smoke.py", "scripts/plain_replay.py",
-              "scripts/quiet.py", "scripts/window_guard.py", "scripts/window_live.py",
+              "scripts/quiet.py", "scripts/audio_guard.py", "scripts/window_guard.py", "scripts/window_live.py",
               "assets/plain.html", "references/plain.md", "references/update.md", "references/portable.md"}
 CORE = PLAIN_CORE | {"scripts/probe.py", "scripts/probe_build.py", "scripts/probe_source.py", "scripts/probe_target.py",
                      "scripts/probe_compat.py", "references/probe.md", "bridge/resources/fabric.mod.json"}

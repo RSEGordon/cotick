@@ -208,6 +208,9 @@ def run(s):
         rotated,lines=cursor.poll()
         if rotated:event("log-rotated")
         counts=Counter()
+        if alive and s.meta.get("quiet") and not s.attached:
+            muted=quiet.mute_process(pid)
+            if muted:counts["audio-muted"]=muted
         batch=[]
         stamp=now_ms()
         for b in lines:

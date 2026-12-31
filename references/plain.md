@@ -129,5 +129,5 @@ python -B -X utf8 $cli plain smoke $test --instance $instance --trace --walk 1
 
 - `smoke` 与 `background` 在 `game/temp/cotick-window` 为本局制作 LWJGL GLFW Java 绑定临时副本。只适配核对过的 3.3.3、3.4.1 类文件。发现未知实现、重复绑定或缺少依赖时拒绝无保护启动。原库、原版客户端、系统光标和日常配置都保持原样。纯脚本版不装 CoTick Mod。常驻模式会用本机 javac 编译小型窗口辅助类，没有新增 Minecraft 探针。
 - 一次性局直接过滤光标模式、原始鼠标和重定位请求。常驻局还拦截启动时显示窗口和请求焦点的操作。只有本次交接授权、窗口可见、未最小化、GLFW 已聚焦且 Windows 前台句柄匹配时才允许捕获。交还后撤销授权。保护针对标准调用，第三方模组自带的系统级输入或音频代码可能绕开它。
-- 新局启动前写入 `onboardAccessibility:false`、`narrator:0`、`narratorHotkey:false` 和 `soundCategory_master:0.0`，仅给子进程配置 OpenAL 空驱动。检查 `quiet.options` 和 `quiet.openal`。`"null"` 表示日志确认空输出，`"unconfirmed"` 表示证据不足，`"other"` 表示其他输出。后者应核实本局并正常停止无人操作的测试。没有设备名称写进摘要。
+- 新局启动前写入 `onboardAccessibility:false`、`narrator:0`、`narratorHotkey:false` 和 `soundCategory_master:0.0`，仅给子进程配置 OpenAL 空驱动，并在监测器发现本局有 Windows 音频会话时按 PID 静音该会话。检查 `quiet.options`、`quiet.openal` 和 `quiet.audioSessionMuted`。`"null"` 表示日志确认空输出，`"unconfirmed"` 表示证据不足，`"other"` 表示其他输出。`audioSessionMuted=true` 表示出现了会话并已只对本局 PID 静音。后者应核实本局并正常停止无人操作的测试。没有设备名称写进摘要。
 - 独立测试局交给用户时仍保持静音。要验证真实声音，请观察用户已启动的正常客户端。`attach` 不改游戏或系统音量。另一个工具独立启动的 `runClient` 不受本局设置影响，按进程与 gameDir 分开排查。

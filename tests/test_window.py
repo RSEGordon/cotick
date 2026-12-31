@@ -122,6 +122,9 @@ class WindowTest(unittest.TestCase):
             self.assertEqual(s.meta["pid"],555)
             api.SetForegroundWindow.assert_called_once_with(789)
 
+    def test_audio_session_guard_is_best_effort(self):
+        self.assertIsInstance(quiet.mute_process(os.getpid()), int)
+
     def test_silent_settings_only_in_new_test_game(self):
         before=dict(os.environ)
         quiet.write(self.game,["version:4903"])

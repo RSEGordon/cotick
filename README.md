@@ -2,7 +2,7 @@
 
 **Agent 可以在后台静音运行 Minecraft，你说“我来”就能接手同一局。** 适用于 Windows 上的 Minecraft Java 版单人调试。可以从一份崩溃日志开始，也可以观察正在运行的游戏，等你复现后一起查哪一步出了问题。
 
-[下载 CoTick 4.1.0](https://github.com/RSEGordon/cotick/releases/download/v4.1.0/CoTick-4.1.0.zip) · [给 Agent 的入口](SKILL.md) · [不同宿主怎么装](references/portable.md) · [实测和限制](docs/validation-41.md)
+[下载 CoTick 4.1.1](https://github.com/RSEGordon/cotick/releases/download/v4.1.1/CoTick-4.1.1.zip) · [给 Agent 的入口](SKILL.md) · [不同宿主怎么装](references/portable.md) · [实测和限制](docs/validation-41.md)
 
 ## 一分钟上手
 

@@ -2,7 +2,7 @@
 name: cotick
 description: 同刻 CoTick，协作调试 Minecraft Java 版。MC 卡顿、锁鼠标、静音后台运行、日志、用户接手、载具输入、探针与性能回归。
 metadata:
-  version: "4.1.0"
+  version: "4.1.1"
 ---
 
 # 同刻 CoTick
@@ -44,5 +44,5 @@ python -B -X utf8 scripts/agent.py
 - “我来”“切前台”就对本局执行 `take "run" --user-requested`，不用再问。尚无记录时先 `attach "已运行的 gameDir" --user-requested`。看 `verified`，失败不反复抢焦点。
 - 用户操作时只读 `watch "run"`，一次三秒。禁止代按、隐藏、关闭或重启。用户明确说“交还”才 `back "run" --released`，常驻局会重新隐藏。失焦不等于交还。
 - “鼠标被框住”先停后续自动输入，先执行 `python -B -X utf8 scripts/agent.py cursor`（不加路径）看全局范围，再执行 `python -B -X utf8 scripts/agent.py status "run"` 看本局。只处理已核实的本局，不全局解锁或杀所有 Java。
-- “听到声音或朗读提示”核对 `status "run"` 的 `quiet` 和实际进程。新建局应有 `options=true`、`openal="null"`（字符串）和 `quiet.verified=true`。`unconfirmed` 不能算验过。普通接入局保持原设置，不改系统音量。
+- “听到声音或朗读提示”核对 `status "run"` 的 `quiet` 和实际进程。新建局应有 `options=true`、`openal="null"`（字符串）和 `quiet.verified=true`。如果系统仍登记了本局音频会话，状态还会显示 `audioSessionMuted=true`，只表示 CoTick 按进程静音，没有改系统和其他程序。`unconfirmed` 不能算验过。普通接入局保持原设置，不改系统音量。
 - 常驻局用 `observer.totals.joined` 确认进世界，`observer.online` 确认监测。只报实际证据，未采到不等于零。更多命令按需查 [脚本](references/plain.md)、[更新](references/update.md)、[其他 Agent](references/portable.md)。

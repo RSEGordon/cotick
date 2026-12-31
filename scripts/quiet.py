@@ -48,6 +48,15 @@ def environment(game):
     return env
 
 
+def mute_process(pid):
+    """Mute a test process's Windows audio sessions without touching other apps."""
+    try:
+        from audio_guard import mute_process as mute
+        return mute(pid)
+    except (ImportError,OSError,TypeError,ValueError):
+        return 0
+
+
 def device(line):
     if b"OpenAL initialized on device" not in line:return None
     m=DEVICE.search(line)
@@ -57,7 +66,7 @@ def device(line):
 
 def status(game,totals=None):
     """Never report a device name. An unconfirmed driver is distinct from a silent one."""
-    result={"options":configured(game),"openal":"unconfirmed"}
+    result={"options":configured(game),"openal":"unconfirmed","audioSessionMuted":False}
     try:
         with clean(game/"logs/latest.log").open("rb") as f:
             data=f.read(1024*1024)
@@ -76,5 +85,6 @@ def status(game,totals=None):
         result["openal"]="other"
     elif totals and totals.get("audio-null") and result["openal"]=="unconfirmed":
         result["openal"]="null"
+    result["audioSessionMuted"]=bool(totals and totals.get("audio-muted"))
     result["verified"]=result["options"] and result["openal"]=="null"
     return result
